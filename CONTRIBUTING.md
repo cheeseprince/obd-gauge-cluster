@@ -119,13 +119,12 @@ line in the profile registry. See [Adding a vehicle](#adding-a-vehicle) above.
 
 ## Pull requests
 
-`main` is protected — every change goes through a PR, and **seven** checks must pass before it
+`main` is protected — every change goes through a PR, and **six** checks must pass before it
 can merge:
 
 | Check | What it enforces |
 | :--- | :--- |
 | **Host tests (ubuntu-latest)** | Firmware logic tests + fuzz, the scanner tests, and the HIL rig's pure-logic tests |
-| **Host tests (macos-latest)** | The same suites again on clang — the host tests are cross-platform |
 | **Device build (PlatformIO)** | The firmware actually compiles for the dash boards |
 | **Lint (ruff)** | Python style and errors in `tools/obd_scan` and `tools/hil` |
 | **Scan images/PDFs for sensitive metadata** | No tracked image or PDF carries GPS/EXIF/author metadata |
@@ -136,10 +135,11 @@ The last three are the reason a seemingly innocent commit can be rejected: a pho
 GPS EXIF, a real VIN pasted into a test, or a key in a scratch file. The pre-commit hooks below
 catch the last two **before** you commit.
 
-You will also see two checks that are **not** required and cannot block a merge:
+You will also see checks that are **not** required and cannot block a merge:
 
 | Check | What it is |
 | :--- | :--- |
+| **Host tests (macos-latest)** | The same suites again on clang — the host tests are cross-platform. Not required because GitHub often has no free macOS machine and cancels the job after 15 minutes without starting it. If it fails **after** starting, that is a real failure: please fix it |
 | **Fuzz (address)** / **Fuzz (undefined)** | Coverage-guided fuzzing of the OBD parse and decode path via ClusterFuzzLite, on any PR touching `src/`. Time-boxed to a few minutes per sanitizer; findings go to the Security tab. Advisory by design — a slow runner must not block an unrelated merge |
 
 The host suite's own `fuzz` target is different and *is* required: a fixed-seed sweep that
