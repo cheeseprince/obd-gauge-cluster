@@ -34,16 +34,19 @@ both ride the same I²C bus; no extra wires.
 With a GPS the gauge sets its own clock, time zone and sunrise/sunset times. Without one,
 nothing changes. See [`GPS.md`](GPS.md) for what it does and what it stores.
 
-| CrowPanel UART port (J15) | Grove GPS (Air530Z) |
-| :--- | :--- |
-| RX — GPIO 18 | TX |
-| TX — GPIO 17 | RX |
-| 3.3 V | VCC |
-| GND | GND |
+![Optional GPS: one Grove cable, panel to receiver](images/wiring_gps.png)
 
-A standard Grove cable makes these connections. **Tested with one receiver only:** the Seeed
-Studio [Grove GPS (Air530Z)](https://wiki.seeedstudio.com/Grove-GPS-Air530/) with its own
-antenna. Give the antenna a clear view of the sky.
+| Printed on the CrowPanel | Grove GPS (Air530Z) |
+| :--- | :--- |
+| `IO18-RX1` | TX |
+| `IO17-TX1` | RX |
+| `3V3` | VCC |
+| `GND` | GND |
+
+A standard Grove cable makes these connections. Use the port with those labels, not the I²C port
+the knob is on. **Tested with one receiver only:** the Seeed Studio
+[Grove GPS (Air530Z)](https://wiki.seeedstudio.com/Grove-GPS-Air530/) with its own antenna, on a
+CrowPanel Advance 3.5" V1.4. Give the antenna a clear view of the sky.
 
 ## Everything else — no wiring
 

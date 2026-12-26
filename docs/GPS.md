@@ -15,6 +15,10 @@ gauge behaves exactly as before.
 Time zones cover the United States and its borders. Elsewhere the gauge keeps the last zone it
 knew, or the one you typed in.
 
+![The GPS status page](images/gps_status.png)
+
+The page stays open until you press the knob. Engine alarms still appear over it.
+
 ## What it stores
 
 - **One location**, so that night mode works before the next fix. It is replaced when you have
@@ -27,8 +31,18 @@ to MANUAL. A GPS then only sets the clock.
 
 ## Hardware
 
-Tested with the Seeed Studio **Grove GPS (Air530Z)**. Wiring: [`WIRING.md`](WIRING.md#optional-gps).
-Other receivers that send NMEA at 9600 baud may work, but have not been tried.
+| Part | Tested |
+| :--- | :--- |
+| Receiver | Seeed Studio [**Grove GPS (Air530Z)**](https://wiki.seeedstudio.com/Grove-GPS-Air530/), GPS and BeiDou |
+| Antenna | The one supplied with it |
+| Cable | Standard 4-wire Grove cable |
+| Display | CrowPanel Advance 3.5", board V1.4 |
+
+![Wiring: one Grove cable](images/wiring_gps.png)
+
+On the test drive it found its position 106 seconds after power-on, using 10
+satellites. Other receivers that send NMEA at 9600 baud may work, but have not been tried. Wiring
+details: [`WIRING.md`](WIRING.md#optional-gps).
 
 ## If there is no fix
 
