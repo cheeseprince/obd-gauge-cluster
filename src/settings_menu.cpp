@@ -110,7 +110,8 @@ void menuSetGps(bool seen) { g_hasGps = seen; }
 bool menuItemVisible(MenuItem it) {
   if (it == MenuItem::SetTime) return g_hasRtc;
   if (it == MenuItem::Logging) return g_hasSd;
-  if (it == MenuItem::Location) return g_hasGps;
+  if (it == MenuItem::Location || it == MenuItem::Cameras || it == MenuItem::CameraRange) return g_hasGps;
+  if (it == MenuItem::UpdateCameras) return g_hasGps && g_hasOta;
   if (it == MenuItem::WifiSetup || it == MenuItem::CheckUpdate) return g_hasOta;
   return true;
 }
@@ -151,6 +152,9 @@ MenuAction menuActivate(MenuState& m) {
     case MenuItem::Units:      m.armed = MenuItem::COUNT; return MenuAction::ToggleUnits;
     case MenuItem::FuelTank:   m.armed = MenuItem::COUNT; return MenuAction::OpenTankPick;
     case MenuItem::SetTime:    m.armed = MenuItem::COUNT; return MenuAction::OpenTimeSet;
+    case MenuItem::Cameras:    m.armed = MenuItem::COUNT; return MenuAction::OpenCameras;
+    case MenuItem::CameraRange:m.armed = MenuItem::COUNT; return MenuAction::CycleCameraRange;
+    case MenuItem::UpdateCameras: m.armed = MenuItem::COUNT; return MenuAction::UpdateCameras;
     case MenuItem::GpsStatus:  m.armed = MenuItem::COUNT; return MenuAction::OpenGpsStatus;
     case MenuItem::Location:   m.armed = MenuItem::COUNT; return MenuAction::ToggleLocation;
     case MenuItem::Logging:    m.armed = MenuItem::COUNT; return MenuAction::ToggleLogging;

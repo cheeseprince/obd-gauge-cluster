@@ -1,15 +1,25 @@
-// gps_view.h — everything the GPS status page draws, gathered once per receiver
-// update by gps_app.cpp (core 1). Plain data, so the host snapshot tool can
-// render the page too.
+// gps_view.h — everything the Cameras and GPS status pages draw, gathered once
+// per receiver update by gps_app.cpp (core 1). Plain data, so the host snapshot
+// tool can render the pages too.
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
+#include "arrows.h"
+#include "heading.h"
 #include "nmea.h"
 
 struct GpsView {
   GpsFix fix;
   GpsStatus st;
   bool silent = true;     // nothing received for 3 s: unplugged, or no GPS fitted
+  bool camData = false;   // a valid camera list is stored
+  HeadingMode mode = HeadingMode::NorthUp;
+  static constexpr size_t kMaxArrows = 16;
+  Arrow arrows[kMaxArrows];
+  size_t n = 0;
+  const char* rangeLabel = "";
+  char camAge[16] = "";   // "[ 9 days ]": age of the camera list, for the menu
   char pos[32] = "";      // "40.7100, -74.0100"
   char when[32] = "";     // "Thu 12/17 07:27 EST"
   int32_t firstFixS = -1; // seconds from power-on to the first fix (-1 = none yet)

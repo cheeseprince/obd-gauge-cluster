@@ -1,5 +1,6 @@
 // Host UI snapshot tool: renders the REAL firmware quad UI (ui.cpp + LVGL)
 // into PPM images — pixel-exact previews of what the 480x320 panel shows.
+#include <initializer_list>
 #include <lvgl.h>
 #include <cstdio>
 #include <cstring>
@@ -226,7 +227,7 @@ int main() {
   dumpPpm("forget_adapter.ppm");
   ui::showStatus(nullptr, Theme::Day);
 
-  // GPS status page, with an invented position in New York, and an engine alarm over it.
+  // Cameras and GPS status pages, with an invented position in New York, and an engine alarm over them.
   {
     static GpsView v;
     v.silent = false;
@@ -239,16 +240,37 @@ int main() {
     for (int i = 0; i < 11; i++) v.st.gps.sats[i].snr = gp[i];
     for (int i = 0; i < 5; i++) v.st.beidou.sats[i].snr = bd[i];
     ui::setGps(&v);
-    nav.view = View::GpsStatus;
-    ui::render(gs, nav, Theme::Day, hist, false); lv_refr_now(nullptr); dumpPpm("gps_status_day.ppm");
-    ui::render(gs, nav, Theme::Night, hist, true); lv_refr_now(nullptr); dumpPpm("gps_status_night.ppm");
+    auto snap = [&](View vw, Theme t, bool metric, const char* f) {
+      v.seq++; nav.view = vw; ui::render(gs, nav, t, hist, metric); lv_refr_now(nullptr); dumpPpm(f); };
+    snap(View::GpsStatus, Theme::Day, false, "gps_status_day.ppm");
+    snap(View::GpsStatus, Theme::Night, true, "gps_status_night.ppm");
+    // Cameras page: invented cameras at {metres, true bearing}, nearest first.
+    v.camData = true; v.rangeLabel = "0.5 mi"; v.mode = HeadingMode::TruckUp;
+    const CameraHit h[] = {{205, 72, 1}, {390, 131, 1}, {610, 20, 1}, {640, 26, 1}, {742, 285, 1}};
+    v.n = buildArrows(h, 5, v.fix.courseDeg, v.arrows, GpsView::kMaxArrows);
+    snap(View::Cameras, Theme::Day, false, "cameras_day.ppm");
+    snap(View::Cameras, Theme::Night, true, "cameras_night_metric.ppm");
+    // An engine alarm must cover both pages: hold TRANS critical past the 4 s hold-off.
     GaugeSet hot = gs; hot.g[(int)StatId::Trans].value = 270;
     ui::suppressAlarms(false);
-    for (int i = 0; i < 1500; i++) { v.seq++; ui::render(hot, nav, Theme::Day, hist, false); }
-    if (!ui::alarmShown()) { printf("ALARM NOT SHOWN over the GPS page\n"); return 1; }
-    lv_refr_now(nullptr); dumpPpm("gps_status_alarm.ppm");
+    for (View vw : {View::GpsStatus, View::Cameras}) {
+      nav.view = vw;
+      for (int i = 0; i < 1500; i++) { v.seq++; ui::render(hot, nav, Theme::Day, hist, false); }
+      if (!ui::alarmShown()) { printf("ALARM NOT SHOWN over a GPS page\n"); return 1; }
+      lv_refr_now(nullptr);
+      dumpPpm(vw == View::Cameras ? "cameras_alarm.ppm" : "gps_status_alarm.ppm");
+    }
     ui::suppressAlarms(true);
     ui::render(gs, nav, Theme::Day, hist, false);
+    v.n = 0; snap(View::Cameras, Theme::Day, false, "cameras_none.ppm");
+    v.camData = false; snap(View::Cameras, Theme::Day, false, "cameras_nolist.ppm");
+    v.fix.valid = false; v.mode = HeadingMode::NorthUp; v.pos[0] = v.when[0] = 0;
+    snap(View::Cameras, Theme::Day, false, "cameras_nofix.ppm");
+    // Text as in main.cpp showAskUpdate(): does it fit the status card?
+    ui::showStatus("Update the camera list?\n\nYours is from 2026-11-20.\nNeeds WiFi. OBD stops for\na few minutes.\n\n"
+                   "press: update   turn: not now", Theme::Day);
+    lv_refr_now(nullptr); dumpPpm("ask_update.ppm");
+    ui::showStatus(nullptr, Theme::Day);
     nav.view = View::Quad;
   }
 

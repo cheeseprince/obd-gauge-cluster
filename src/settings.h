@@ -42,6 +42,7 @@ struct Settings {
   float tankGal = 0.0f;                // NVS "tankgal"
   char  tankVeh[24] = "";              // NVS "tankveh"
   bool  geoAuto = true;                // NVS "geoauto". With a GPS: location from it (true) or the typed-in one
+  uint8_t camRange = 1;                // NVS "camrng". Camera range: index into gps_policy.h (0.25 mi)
 };
 
 // The tank override IF it belongs to the active profile, else 0. `activeKey` is

@@ -92,7 +92,8 @@ vehicles ship fewer and different pages; see [Vehicles it works on](#vehicles-it
 Press the knob to zoom one tile, with a rolling trend graph coloured by alarm zone — a
 **5-minute** window. The theme follows
 sunrise and sunset from the on-board clock; units switch imperial/metric. An optional [GPS](docs/GPS.md)
-sets the clock, time zone and location by itself, and keeps no history of where you drive.
+sets the clock, time zone and location by itself, can point to known license plate cameras, and
+keeps no history of where you drive.
 
 | Focus view | Night theme | Metric |
 | :---: | :---: | :---: |

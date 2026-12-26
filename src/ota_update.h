@@ -1,4 +1,6 @@
 #pragma once
+#include <stddef.h>
+#include <stdint.h>
 #include "board_caps.h"
 #include "solar.h"
 
@@ -22,3 +24,7 @@
 // OTA_PUBKEY_PEM, or the update is refused outright. A real key is mandatory
 // (build-time assert in ota_update.cpp) — there is no unsigned fallback.
 void otaCheckUpdate(void (*pump)(const char* status), const GeoLocation& geo);
+
+// Shared with the camera list update (gps/camera_update.cpp).
+void say(void (*pump)(const char*), const char* msg, uint32_t holdMs = 4000);   // show and hold
+bool joinKnownWifi(void (*pump)(const char*), char* ssidOut, size_t ssidN);     // first saved network in range
