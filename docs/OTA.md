@@ -100,6 +100,15 @@ release with a tag push instead (release.yml).
 against a device that's had its own unsigned-tolerant `ota_pubkey.h`/build swapped in — a stock
 build from this repo will still reject an unsigned manifest regardless.
 
+## If a new version crashes
+
+An installed update is on trial until it has run for 20 seconds. If it crashes or loses power
+before that, the bootloader starts the previous version again on the next boot. Restarts the
+firmware does on purpose approve the new version first, so they do not undo an update.
+
+Versions up to v0.4.10 did not have this protection: the Arduino core approved every new
+image before the firmware's own check could run.
+
 ## Anti-rollback
 
 The only rollback protection is the **semver comparison described above** — a device
