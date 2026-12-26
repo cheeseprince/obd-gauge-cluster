@@ -1,6 +1,6 @@
-<!-- Thanks for contributing. Seven checks must pass before this can merge: host tests on
-     Linux and macOS, the device build, ruff, the image/PDF metadata scan, the PII guard,
-     and the gitleaks secret scan. CONTRIBUTING.md lists what each one enforces. -->
+<!-- Thanks for contributing. Six checks must pass before this can merge: host tests on
+     Linux, the device build, ruff, the image/PDF metadata scan, the PII guard, and the
+     gitleaks secret scan. The macOS host tests also run, but do not block a merge. CONTRIBUTING.md lists what each one enforces. -->
 
 ## What this changes
 

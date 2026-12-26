@@ -34,13 +34,16 @@ gh api -X PUT "repos/$REPO/vulnerability-alerts"
 gh api -X PUT "repos/$REPO/automated-security-fixes"
 
 echo "== branch protection on main (PR required + CI checks, no force-push/delete) =="
+# "Host tests (macos-latest)" runs on every PR but is NOT required, on purpose:
+# GitHub often has no free macOS runner, gives up after 15 minutes without
+# starting the job, and a required check then blocks the merge for no reason
+# (four times from 2026-12-22 to 12-26). The same tests are required on Ubuntu.
 gh api -X PUT "repos/$REPO/branches/main/protection" --input - <<'JSON'
 {
   "required_status_checks": {
     "strict": false,
     "contexts": [
       "Host tests (ubuntu-latest)",
-      "Host tests (macos-latest)",
       "Device build (PlatformIO)",
       "Lint (ruff)",
       "Scan images/PDFs for sensitive metadata",
