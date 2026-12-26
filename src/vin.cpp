@@ -240,6 +240,21 @@ static bool audiQ5_20T(const char* vin) {
          vinAt(vin,7) == 'Y';
 }
 
+// Nissan Frontier, D41 generation (2022-26). vPIC sweep, 2026-12-26: every
+// combination of vin[3] and vin[4] at each of the five year codes gave exactly
+// one Frontier, 'E' 'D', and one other truck, the Titan ('A' 'A').
+//   vin[3..5] = "ED1": any other character in any of the three decodes to nothing
+//   vin[6]    = cab (any letter; a digit is not a Frontier)
+//   vin[7]    = drive and trim: never changes the model or the 3.8L engine
+// The year gate matters: 2020-21 trucks have the same engine in the OLD body,
+// and none of them is in the recordings this profile is built from.
+static bool nissanFrontierD41(const char* vin) {
+  if (std::strlen(vin) < 10) return false;
+  return vinAt(vin,3) == 'E' && vinAt(vin,4) == 'D' && vinAt(vin,5) == '1' &&
+         !vinIs("0123456789", vinAt(vin,6)) &&
+         vinModelYearIn(vin, "NPRST");
+}
+
 // Jeep Wagoneer (WS) 5.7L Hemi eTorque, 2022-23.
 // 1C4/1J4/3C4 are Stellantis-wide. Left on the WMI alone this row matched the
 // Grand Cherokee, Cherokee, Wrangler AND the Ducato / ProMaster VANS — every one
@@ -373,6 +388,7 @@ static const char* profileKeyFor(const char* vin) {
     // not by drivetrain, and a 1FT F-450/F-550 already selects this profile.
     // Leaving 1FD out would deny the profile on a WMI difference alone.
     {"1FD",fordSuperDuty67_10R140,"ford_sd_67"},
+    {"1N6",nissanFrontierD41,"nissan_frontier"},
                   };
   // First matching row wins. Two rows may share a WMI (the F-250 and F-350
   // predicates both live under 1FT and differ only at vin[3]), so the predicate

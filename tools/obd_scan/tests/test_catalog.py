@@ -238,6 +238,13 @@ def test_preset_for_vin_maps_wmi():
     assert cat.preset_for_vin("wau0123456789abcd") == "audi"   # case-insensitive
 
 
+def test_nissan_preset_is_powertrain_only():
+    assert cat.preset_for_vin("1N60123456789ABCD") == "nissan"
+    preset = cat.PRESETS["nissan"]
+    assert {h.name for h in preset.headers} == {"7DF", "7E0", "7E1"}
+    assert "22111F" in {r for b in preset.blocks for r in b.requests()}
+
+
 def test_preset_for_vin_unknown_is_none():
     assert cat.preset_for_vin("JHM0123456789ABCD") is None     # Honda — not mapped
     assert cat.preset_for_vin("") is None

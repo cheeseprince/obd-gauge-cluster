@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include <cstdio>
 #include <cstring>
 #include "../src/vin.h"
@@ -149,6 +150,14 @@ int main() {
   // Same cross-year problem, same fix. The Wagoneer 5.7 positional rule also
   // matched a Chrysler Voyager (2001-03) and a Jeep Cherokee (1992-96).
   // N=2022, P=2023 — the years the profile was scanned on.
+  // Nissan Frontier D41. Synthetic VINs; patterns from the vPIC sweep in vin.cpp.
+  for (const char* v : {"1N6ED1EK0N0000000","1N6ED1EJ0P0000000","1N6ED1CM0R0000000","1N6ED1CL0S0000000","1N6ED1EK0T0000000"})
+    check(vinToProfileKey(v) && strcmp(vinToProfileKey(v),"nissan_frontier")==0, "Frontier 2022-26 -> nissan_frontier");
+  check(vinToProfileKey("1N6AA1EE0P0000000")==nullptr, "Titan is not a Frontier");
+  check(vinToProfileKey("1N6ED1EK0M0000000")==nullptr, "2021 is the old body -> no profile");
+  check(vinToProfileKey("1N6ED1EK0V0000000")==nullptr, "2027 is unverified -> no profile");
+  check(vinToProfileKey("1N6ED10K0T0000000")==nullptr, "digit at the cab position -> no profile");
+  check(vinToProfileKey("1N6ED0EK0T0000000")==nullptr && vinToProfileKey("5N1ED1EK0T0000000")==nullptr, "near misses -> no profile");
   check(strcmp(vinToProfileKey("1C4SJVBT0N2345678"),"jeep_ws")==0, "Wagoneer MY2022 (N) -> jeep_ws");
   check(strcmp(vinToProfileKey("1C4SJVBT0P2345678"),"jeep_ws")==0, "Wagoneer MY2023 (P) -> jeep_ws");
   // 1J4 is removed from the table entirely: at the Wagoneer year codes vPIC

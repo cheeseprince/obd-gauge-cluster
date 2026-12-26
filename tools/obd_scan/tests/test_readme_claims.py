@@ -50,6 +50,7 @@ def test_vehicle_table_page_counts_match_the_profiles():
         "bmw_f10_535i.cpp": ("BMW", "535i"),
         "gm_sierra_lz0.cpp": ("GMC", "Sierra 1500 |"),
         "jeep_ws.cpp": ("Jeep", "Wagoneer"),
+        "nissan_frontier.cpp": ("Nissan", "Frontier"),
     }
     for fname, (make, model) in profiles.items():
         names = _page_names(ROOT / "src" / "vehicles" / fname)

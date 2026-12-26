@@ -165,8 +165,8 @@ output file — plus `discover`, which is only needed for a vehicle that has no
 preset yet (see **Unlisted vehicles** below):
 
 ```
-python3 -m obd_scan census    --vehicle {audi,bmw,ford,generic,gm,jeep} -o census.json
-python3 -m obd_scan sweep     --vehicle {audi,bmw,ford,generic,gm,jeep} --census census.json -o sweep.json
+python3 -m obd_scan census    --vehicle {audi,bmw,ford,generic,gm,jeep,nissan} -o census.json
+python3 -m obd_scan sweep     --vehicle {audi,bmw,ford,generic,gm,jeep,nissan} --census census.json -o sweep.json
 python3 -m obd_scan log       --sweep sweep.json -o drive.csv --hz 1.0
 python3 -m obd_scan correlate drive.csv -o report.md [--pdf]
 ```
