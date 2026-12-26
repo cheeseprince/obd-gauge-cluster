@@ -1,18 +1,18 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:47617a22-f6cd-5716-94d8-7846af59dc26",
+  "serialNumber": "urn:uuid:e09df7c3-f331-502e-a9f9-4c6a779d67cd",
   "version": 1,
   "metadata": {
     "component": {
       "type": "firmware",
       "name": "crowpanel_obd",
-      "version": "v0.4.10",
+      "version": "v0.4.11",
       "description": "ESP32-S3 OBD-II gauge cluster firmware",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "56fdf22231c3960fb68fe468cd21ccfdbfcfbc9b7b67a672955b589f6ac538ec"
+          "content": "db422ffc6317c1bc788e780ede660bd50239e8f93d0e9a74e3c866d02973f341"
         }
       ],
       "externalReferences": [
@@ -33,7 +33,7 @@
       },
       {
         "name": "sbom:note",
-        "value": "Runtime components are compiled into the image. Build-scope components shape it but are not shipped inside it. CI-only Python packages are deliberately excluded: they never reach the device."
+        "value": "scope=required means the component is linked into this image; scope=excluded means it is not reachable in the binary -- either a build tool, or a resolved library that --gc-sections discarded (firmware:linked=false). platformio:scope records what PlatformIO resolved the package as and does NOT determine scope. CI-only Python packages appear nowhere: they never reach the device. Every excluded component carries a firmware:exclusion-reason saying which kind of exclusion it is, because the spec's single `excluded` value cannot distinguish them."
       }
     ]
   },
@@ -42,7 +42,6 @@
       "type": "library",
       "name": "framework-arduinoespressif32",
       "version": "3.1.3",
-      "scope": "excluded",
       "properties": [
         {
           "name": "platformio:scope",
@@ -53,10 +52,15 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "true"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "https://github.com/espressif/arduino-esp32/releases/download/3.1.3/esp32-3.1.3.zip"
         }
       ],
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -69,7 +73,6 @@
       "type": "library",
       "name": "framework-arduinoespressif32-libs",
       "version": "5.3.0+sha.489d7a2b3a",
-      "scope": "excluded",
       "properties": [
         {
           "name": "platformio:scope",
@@ -80,10 +83,15 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "true"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "https://github.com/espressif/esp32-arduino-lib-builder/releases/download/idf-release_v5.3/esp32-arduino-libs-idf-release_v5.3-489d7a2b-v1.zip"
         }
       ],
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -96,7 +104,6 @@
       "type": "library",
       "name": "tool-esptoolpy",
       "version": "4.8.6",
-      "scope": "excluded",
       "properties": [
         {
           "name": "platformio:scope",
@@ -107,10 +114,19 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "build tool: it produces the image, none of its code is linked into it"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "https://github.com/pioarduino/esptool/releases/download/v4.8.6/esptool.zip"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -123,7 +139,6 @@
       "type": "library",
       "name": "tool-mklittlefs",
       "version": "3.2.0",
-      "scope": "excluded",
       "properties": [
         {
           "name": "platformio:scope",
@@ -134,6 +149,14 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "build tool: it produces the image, none of its code is linked into it"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "tasmota/tool-mklittlefs @ ^3.2.0"
         },
@@ -142,6 +165,7 @@
           "value": "true"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -154,7 +178,6 @@
       "type": "library",
       "name": "tool-riscv32-esp-elf-gdb",
       "version": "14.2.0+20240403",
-      "scope": "excluded",
       "properties": [
         {
           "name": "platformio:scope",
@@ -165,10 +188,19 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "build tool: it produces the image, none of its code is linked into it"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "platformio/tool-riscv32-esp-elf-gdb @ 14.2.0+20240403"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -181,7 +213,6 @@
       "type": "library",
       "name": "tool-xtensa-esp-elf-gdb",
       "version": "14.2.0+20240403",
-      "scope": "excluded",
       "properties": [
         {
           "name": "platformio:scope",
@@ -192,10 +223,19 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "build tool: it produces the image, none of its code is linked into it"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "platformio/tool-xtensa-esp-elf-gdb @ 14.2.0+20240403"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -208,7 +248,6 @@
       "type": "library",
       "name": "toolchain-riscv32-esp",
       "version": "13.2.0+20240530",
-      "scope": "excluded",
       "properties": [
         {
           "name": "platformio:scope",
@@ -219,10 +258,19 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "build tool: it produces the image, none of its code is linked into it"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "platformio/toolchain-riscv32-esp @ 13.2.0+20240530"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "expression": "GPL-3.0-or-later WITH GCC-exception-3.1"
@@ -233,7 +281,6 @@
       "type": "library",
       "name": "toolchain-xtensa-esp-elf",
       "version": "13.2.0+20240530",
-      "scope": "excluded",
       "properties": [
         {
           "name": "platformio:scope",
@@ -244,10 +291,19 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "build tool: it produces the image, none of its code is linked into it"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "platformio/toolchain-xtensa-esp-elf @ 13.2.0+20240530"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "expression": "GPL-3.0-or-later WITH GCC-exception-3.1"
@@ -258,7 +314,6 @@
       "type": "library",
       "name": "Arduino_Modulino",
       "version": "0.9.0+sha.1f40e45",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -269,10 +324,15 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "true"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "git+https://github.com/arduino-libraries/Modulino.git#1f40e45a4d11232f790039e681de6d9518b79385"
         }
       ],
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -285,7 +345,6 @@
       "type": "library",
       "name": "ArduinoGraphics",
       "version": "1.1.5",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -296,10 +355,19 @@
           "value": "transitive"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "resolved and compiled, then discarded at link by --gc-sections; nm on firmware.elf showed zero surviving symbols (verified 2026-08-04)"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "ArduinoGraphics"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -312,7 +380,6 @@
       "type": "library",
       "name": "Arduino_HS300x",
       "version": "1.0.1",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -323,10 +390,19 @@
           "value": "transitive"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "resolved and compiled, then discarded at link by --gc-sections; nm on firmware.elf showed zero surviving symbols (verified 2026-08-04)"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "Arduino_HS300x"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -339,7 +415,6 @@
       "type": "library",
       "name": "Arduino_LPS22HB",
       "version": "1.0.3",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -350,10 +425,19 @@
           "value": "transitive"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "resolved and compiled, then discarded at link by --gc-sections; nm on firmware.elf showed zero surviving symbols (verified 2026-08-04)"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "Arduino_LPS22HB"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -366,7 +450,6 @@
       "type": "library",
       "name": "Arduino_LSM6DSOX",
       "version": "1.1.2",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -377,10 +460,19 @@
           "value": "transitive"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "resolved and compiled, then discarded at link by --gc-sections; nm on firmware.elf showed zero surviving symbols (verified 2026-08-04)"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "Arduino_LSM6DSOX"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -393,7 +485,6 @@
       "type": "library",
       "name": "Arduino_LTR381RGB",
       "version": "1.0.1",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -404,10 +495,19 @@
           "value": "transitive"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "resolved and compiled, then discarded at link by --gc-sections; nm on firmware.elf showed zero surviving symbols (verified 2026-08-04)"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "Arduino_LTR381RGB"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -420,7 +520,6 @@
       "type": "library",
       "name": "STM32duino VL53L4CD",
       "version": "1.0.5",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -431,10 +530,19 @@
           "value": "transitive"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "resolved and compiled, then discarded at link by --gc-sections; nm on firmware.elf showed zero surviving symbols (verified 2026-08-04)"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "STM32duino VL53L4CD"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -447,7 +555,6 @@
       "type": "library",
       "name": "STM32duino VL53L4ED",
       "version": "1.0.1",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -458,10 +565,19 @@
           "value": "transitive"
         },
         {
+          "name": "firmware:linked",
+          "value": "false"
+        },
+        {
+          "name": "firmware:exclusion-reason",
+          "value": "resolved and compiled, then discarded at link by --gc-sections; nm on firmware.elf showed zero surviving symbols (verified 2026-08-04)"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "STM32duino VL53L4ED"
         }
       ],
+      "scope": "excluded",
       "licenses": [
         {
           "license": {
@@ -474,7 +590,6 @@
       "type": "library",
       "name": "LovyanGFX",
       "version": "1.2.26",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -485,10 +600,15 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "true"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "lovyan03/LovyanGFX @ 1.2.26"
         }
       ],
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -501,7 +621,6 @@
       "type": "library",
       "name": "NimBLE-Arduino",
       "version": "2.5.1",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -512,10 +631,15 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "true"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "h2zero/NimBLE-Arduino @ 2.5.1"
         }
       ],
+      "scope": "required",
       "licenses": [
         {
           "license": {
@@ -528,7 +652,6 @@
       "type": "library",
       "name": "lvgl",
       "version": "8.4.0",
-      "scope": "required",
       "properties": [
         {
           "name": "platformio:scope",
@@ -539,10 +662,15 @@
           "value": "direct"
         },
         {
+          "name": "firmware:linked",
+          "value": "true"
+        },
+        {
           "name": "platformio:required-spec",
           "value": "lvgl/lvgl @ 8.4.0"
         }
       ],
+      "scope": "required",
       "licenses": [
         {
           "license": {
