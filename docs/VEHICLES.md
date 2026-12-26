@@ -9,7 +9,7 @@ On first OBD connect, the firmware requests the VIN over **Mode-09 PID `0902`** 
 17-character VIN out of the reassembled multi-frame ISO-TP reply (`parseVinReply` in `src/vin.cpp`). The first three characters — the WMI — are looked up in a fixed table
 (`MAP` in `profileKeyFor`, `src/vin.cpp`): `1GT`/`3GT`/`1GC`/`3GC` → `gm_sierra_lz0`,
 `WBA`/`WBS`/`5UX`/`4US` → `bmw_f10_535i`, `WAU`/`WA1`/`WUA`/`TRU` → `audi_q5`,
-`1C4` → `jeep_ws`, `1FT`/`3FT` → `ford_sd_67`. A WMI match is necessary but not
+`1C4` → `jeep_ws`, `1FT`/`3FT` → `ford_sd_67`, `1N6` → `nissan_frontier`. A WMI match is necessary but not
 sufficient — each row also carries a predicate over the rest of the VIN (engine, platform,
 model year), so a Ford that is not a 2020–26 6.7L Power Stroke fails the row it matched.
 
@@ -61,7 +61,8 @@ table — the PID set is identical, only the pages differ.
 | `0183` | NOx sensor | `(B·256+C)` ppm |
 
 **Why this is allowed to exist without a scan.** Every other profile in `src/vehicles/` was
-built from a real vehicle — see the header of `jeep_ws.cpp`. Standard+ is different in kind:
+built from a real vehicle — see the header of `jeep_ws.cpp` — though for the Nissan the recordings
+are other people's ([details](#nissan)). Standard+ is different in kind:
 these are *legislated* PIDs whose scaling is defined by SAE J1979, not manufacturer-specific
 DIDs and not guesses. The decoders are the same ones already proven against the Sierra.
 
@@ -150,6 +151,7 @@ authoritative source for which VIN positions encode which attribute:
 | `bmw_f10_535i` | `WBA` `WBS` `5UX` `4US` | `F` `[RU]` `7` `C` `5` | — (frame is year-unique) | 528i, 550i, M cars, X-series |
 | `audi_q5` | `WAU` `WA1` `WUA` `TRU` | `[ABC]` `N` `*` `F` `Y` | — (frame is year-unique) | SQ5 3.0 V6, Q3, Q7, Q8, 2021+ facelift |
 | `jeep_ws` | **`1C4` only** | `*` `J` `[RSUV]` `[ABD]` `T` | **`N P`** (2022–23) | Grand Wagoneer, Grand Cherokee, Cherokee, Wrangler, **Ducato / ProMaster vans**, **Voyager 2001–03** |
+| `nissan_frontier` | `1N6` | `E` `D` `1` *letter* `*` | **`N P R S T`** (2022–26) | Titan, 2020–21 Frontier (same engine, old body) |
 
 Two of these are worth understanding before changing them:
 
@@ -528,6 +530,26 @@ torque and fuel rate are all measured live, and **Hp** is computed from actual t
 torque and RPM rather than read. Fuel rate also feeds the trip-economy integrator, so the
 computed MPG values go live even though this layout does not show them.
 
+## Nissan
+
+Preliminary profile (`src/vehicles/nissan_frontier.cpp`) for the 2022–26 Frontier, auto-detected
+by VIN. **It is the only vehicle profile not built from a scan of ours.** It uses replies other
+people recorded on real trucks and published through the OBDb project, including a 2026 truck.
+The decoders are tested against those recorded replies.
+
+5 pages, 20 tiles (`NISSAN_PAGES` / `NISSAN_PAGE_NAMES` in `nissan_frontier.cpp`):
+
+| # | Page | Tiles |
+| :- | :--- | :--- |
+| 1 | ENGINE | Rpm · Speed · Load · Pedal |
+| 2 | THERMAL | Coolant · Oil · Intake · Ambient |
+| 3 | POWER | Hp · Torque · Rail · Maf |
+| 4 | TRIP | MPG · MPG average · Fuel rate · FuelLevel |
+| 5 | MISCELLANEOUS | Volts · Baro · Gal/100mi · L/100km |
+
+There is no transmission temperature: every known request was refused. Oil temperature answered on
+2023 and 2025 trucks and may be blank on a 2026. See [`NISSAN-STATUS.md`](NISSAN-STATUS.md).
+
 ## Generic
 
 2 pages, 8 tiles (`GEN_PAGES` / `GEN_PAGE_NAMES` in `generic_obd.cpp`).
@@ -563,3 +585,5 @@ standard parameters populate immediately.
 - [`FORD-STATUS.md`](FORD-STATUS.md) — Ford 6.7L Power Stroke research
 - [`JEEP-STATUS.md`](JEEP-STATUS.md) — Jeep Wagoneer WS on-car scan: 29-bit-only addressing,
   the three-byte ATF reply, and the measured negatives
+- [`NISSAN-STATUS.md`](NISSAN-STATUS.md) — Nissan Frontier: what published recordings show, and
+  what a scan still has to answer

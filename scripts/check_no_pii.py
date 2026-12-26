@@ -153,6 +153,19 @@ ALLOWED_VINS = {
     "WA1A4AFY012345678",   # SQ5 3.0 V6               -> nullptr
     "WA1ANAF1012345678",   # Q8                       -> nullptr
     "WA1ANAF7012345678",   # Q7                       -> nullptr
+    # Nissan Frontier discriminator tests. Synthetic: all-zero serials (test_vin).
+    "1N6ED1EK0N0000000",   # Frontier 2022 -> nissan_frontier
+    "1N6ED1EJ0P0000000",   # Frontier 2023 -> nissan_frontier
+    "1N6ED1CM0R0000000",   # Frontier 2024 -> nissan_frontier
+    "1N6ED1CL0S0000000",   # Frontier 2025 -> nissan_frontier
+    "1N6ED1EK0T0000000",   # Frontier 2026 -> nissan_frontier
+    "1N6AA1EE0P0000000",   # Titan -> nullptr
+    "1N6ED1EK0M0000000",   # 2021, old body -> nullptr
+    "1N6ED1EK0V0000000",   # 2027, unverified -> nullptr
+    "1N6ED10K0T0000000",   # digit at the cab position -> nullptr
+    "1N6ED0EK0T0000000",   # near miss -> nullptr
+    "5N1ED1EK0T0000000",   # other Nissan WMI -> nullptr
+    "1N60123456789ABCD",   # synthetic (test_catalog)
     # Jeep Wagoneer discriminator tests. vin[7] = engine.
     "1C4SJVBT0N2345678",   # Wagoneer 5.7 Hemi        -> jeep_ws
     "1C4SJVBP0N2345678",   # Wagoneer 3.0 Hurricane   -> nullptr

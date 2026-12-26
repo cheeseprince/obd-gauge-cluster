@@ -415,6 +415,24 @@ JEEP_WS = VehiclePreset(
             + [h for h in HEADERS_29BIT if h.name in ("18DB33F1", "18DA18F1")],
 )
 
+NISSAN = VehiclePreset(
+    name="nissan",
+    note="Nissan Frontier D41 (2022-26, 3.8L V6, 9-speed). NOT SCANNED BY US: based on the "
+         "OBDb recordings, see docs/NISSAN-STATUS.md. The engine answers 2211xx, 2212xx and "
+         "2213xx at 7E0. Transmission data is the open question: 7E1 refused 2101 and 43 other "
+         "requests there, so a sweep of 7E1 is the most useful thing a scan can add. Also worth "
+         "confirming: oil temperature 22111F on a 2026.",
+    blocks=[
+        Block("2211xx", 0x2211, note="ECM: oil temperature 111F (2023 and 2025 recordings)"),
+        Block("2212xx", 0x2212, note="ECM: sensor voltages and control values"),
+        Block("2213xx", 0x2213, note="ECM: switches, A/C compressor, cooling fans"),
+    ],
+    probes=["0100", "22111F"],
+    # Powertrain only. Tire pressures (743), radar and steering (723) and brakes (740)
+    # answer on this truck too, but are not powertrain modules, so they are not swept.
+    headers=[h for h in HEADERS_11BIT if h.name in ("7DF", "7E0", "7E1")],
+)
+
 # --- Unlisted vehicles -------------------------------------------------------
 # Every preset above encodes a map that someone already built by hand. A vehicle
 # whose make is not among them has no map at all: `sweep` has no blocks to
@@ -460,7 +478,7 @@ GENERIC = VehiclePreset(
 DISCOVER_OFFSETS = (0x00, 0x01, 0x02, 0x03, 0x40, 0x80, 0xC0)
 
 
-PRESETS = {p.name: p for p in (FORD_67, GM_LZ0, BMW_F10, AUDI_Q5, AUDI_EV, JEEP_WS, GENERIC)}
+PRESETS = {p.name: p for p in (FORD_67, GM_LZ0, BMW_F10, AUDI_Q5, AUDI_EV, JEEP_WS, NISSAN, GENERIC)}
 
 
 # --- VIN-based preset auto-detection (--vehicle auto) ------------------------
@@ -475,6 +493,7 @@ WMI_PRESET = {
     "1GT": "gm",   "3GT": "gm",   "1GC": "gm",   "3GC": "gm",                    # GM (GMC/Chevy)
     "WBA": "bmw",  "WBS": "bmw",  "5UX": "bmw",  "4US": "bmw",                   # BMW
     "1C4": "jeep", "1J4": "jeep", "3C4": "jeep",                                 # Jeep (Stellantis)
+    "1N6": "nissan",                                                             # Nissan trucks
 }
 
 

@@ -157,6 +157,7 @@ volts, since no thresholds have been sourced for any of these vehicles.
 | GMC | Sierra 1500 · 2500 · 3500 | *(engine not identified)* | 2016–18 · 2014–15 (K2XX) · 2011–13 (GMT900) | **3** — Standard+ Gas | 🔵 Recognized — the tonnage alphabet changes between all three eras |
 | GMC | Sierra HD | 6.6L Duramax · 6.6L V8 | 2020–24 | **4** / **3** — Standard+ Diesel or Gas | 🔵 Recognized — 2500/3500 not distinguished |
 | Jeep | Wagoneer (WS) | 5.7L Hemi eTorque | 2022–23 | **4** — TEMPERATURES · DRIVE · POWER · MISCELLANEOUS | 🟡 Skeleton — [details](docs/VEHICLES.md#jeep) |
+| Nissan | Frontier | 3.8L V6 | 2022–26 | **5** — ENGINE · THERMAL · POWER · TRIP · MISCELLANEOUS | 🟠 Preliminary — built from published recordings of real trucks, **never run on one by us**; no transmission temperature — [details](docs/NISSAN-STATUS.md) |
 | Ram | 1500 · 2500 · 3500 | 5.7L · 6.4L · 6.2L HEMI · 6.7L Cummins · 3.6L V6 · 3.0L EcoDiesel | 2013–24 | **4** / **3** — Standard+ Diesel or Gas | 🔵 Recognized — never scanned |
 | Ram (Dodge) | 1500 · 2500 · 3500 | *(engine not identified)* | 2006–11 | **3** — Standard+ Gas | 🔵 Recognized — pre-2013 is the Dodge era (`1D7`/`3D7`); 3500 identified 2006–07 only, MY2012 is a vPIC data gap |
 | *(any other)* | — | — | — | **2** — ENGINE · AIR | ⚪ **Generic** — standard OBD-II only |
@@ -414,7 +415,7 @@ Repository layout and the contribution workflow are in
 | [`tools/obd_scan/README.md`](tools/obd_scan/README.md) | **Running the scanner** — BLE/WiFi, `auto`, every stage and flag |
 | [obd-discover](https://github.com/radiohound/obd-discover) | The same job from an Android phone, no laptop — separate project, MIT, exports into `obd_scan`'s formats |
 | [`docs/obd-scan-design.md`](docs/obd-scan-design.md) | The scanner's design |
-| [`docs/AUDI-STATUS.md`](docs/AUDI-STATUS.md) · [`docs/BMW-STATUS.md`](docs/BMW-STATUS.md) · [`docs/FORD-STATUS.md`](docs/FORD-STATUS.md) · [`docs/JEEP-STATUS.md`](docs/JEEP-STATUS.md) | Per-vehicle port status |
+| [`docs/AUDI-STATUS.md`](docs/AUDI-STATUS.md) · [`docs/BMW-STATUS.md`](docs/BMW-STATUS.md) · [`docs/FORD-STATUS.md`](docs/FORD-STATUS.md) · [`docs/JEEP-STATUS.md`](docs/JEEP-STATUS.md) · [`docs/NISSAN-STATUS.md`](docs/NISSAN-STATUS.md) | Per-vehicle port status |
 | [`ROADMAP.md`](ROADMAP.md) | Where the project is going, and where help is most useful |
 
 ## Contributing
