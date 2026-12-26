@@ -104,9 +104,13 @@ void menuSetCaps(bool hasRtc, bool hasSdLog, bool hasOta) {
   g_hasRtc = hasRtc; g_hasSd = hasSdLog; g_hasOta = hasOta;
 }
 
+static volatile bool g_hasGps = false;   // set by core 1, read by the core-0 input task
+void menuSetGps(bool seen) { g_hasGps = seen; }
+
 bool menuItemVisible(MenuItem it) {
   if (it == MenuItem::SetTime) return g_hasRtc;
   if (it == MenuItem::Logging) return g_hasSd;
+  if (it == MenuItem::Location) return g_hasGps;
   if (it == MenuItem::WifiSetup || it == MenuItem::CheckUpdate) return g_hasOta;
   return true;
 }
@@ -147,6 +151,8 @@ MenuAction menuActivate(MenuState& m) {
     case MenuItem::Units:      m.armed = MenuItem::COUNT; return MenuAction::ToggleUnits;
     case MenuItem::FuelTank:   m.armed = MenuItem::COUNT; return MenuAction::OpenTankPick;
     case MenuItem::SetTime:    m.armed = MenuItem::COUNT; return MenuAction::OpenTimeSet;
+    case MenuItem::GpsStatus:  m.armed = MenuItem::COUNT; return MenuAction::OpenGpsStatus;
+    case MenuItem::Location:   m.armed = MenuItem::COUNT; return MenuAction::ToggleLocation;
     case MenuItem::Logging:    m.armed = MenuItem::COUNT; return MenuAction::ToggleLogging;
     case MenuItem::PickVehicle:m.armed = MenuItem::COUNT; return MenuAction::OpenVehiclePick;
     case MenuItem::WifiSetup:  m.armed = MenuItem::COUNT; return MenuAction::OpenWifiSetup;

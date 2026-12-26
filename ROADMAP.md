@@ -36,12 +36,12 @@ only age badly. Vehicle support moves when a car is available to scan.
   to justify one.
 
 ### Not planned
-- **GPS / location logging.** Deliberate, not an oversight. A GPS would mean
-  the device recording where its owner drives, and nothing here needs that:
-  the clock is set from NTP during an update check, and the location behind
-  local time and sunrise/sunset is a lat/long you provision once in the
-  settings menu. The device never senses where it is — it only knows what
-  you told it.
+- **Location history.** The optional GPS added in 2026-12 sets the clock, the time zone and
+  the sunrise/sunset location. It is not a tracker: the device stores **one** location, replaced
+  when you have moved about 25 miles, never a trail. Positions are not written to the SD log or
+  the serial console, and nothing is sent anywhere. Earlier versions of this page said a GPS
+  was not planned at all, for that reason. The limits above are what changed our mind, and they
+  are meant to stay.
 
 ## How to help
 

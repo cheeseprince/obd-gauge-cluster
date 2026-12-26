@@ -1,7 +1,8 @@
 # Wiring
 
-Almost everything is on-board or plug-in. The **only wiring you assemble is a single
-I²C cable** from the display panel to the rotary knob.
+Almost everything is on-board or plug-in. The **only wiring you must assemble is a single
+I²C cable** from the display panel to the rotary knob. A GPS is optional: see
+[Optional: GPS](#optional-gps).
 
 ![Wiring: one I²C cable, panel to knob](images/wiring.png)
 
@@ -27,6 +28,22 @@ both ride the same I²C bus; no extra wires.
 > capacitive touch controller (0x5D). The Modulino answers at a different address (0x3A),
 > so there is no conflict. This bus is not thread-safe in firmware — all I²C access runs on
 > the input task.
+
+## Optional: GPS
+
+With a GPS the gauge sets its own clock, time zone and sunrise/sunset times. Without one,
+nothing changes. See [`GPS.md`](GPS.md) for what it does and what it stores.
+
+| CrowPanel UART port (J15) | Grove GPS (Air530Z) |
+| :--- | :--- |
+| RX — GPIO 18 | TX |
+| TX — GPIO 17 | RX |
+| 3.3 V | VCC |
+| GND | GND |
+
+A standard Grove cable makes these connections. **Tested with one receiver only:** the Seeed
+Studio [Grove GPS (Air530Z)](https://wiki.seeedstudio.com/Grove-GPS-Air530/) with its own
+antenna. Give the antenna a clear view of the sky.
 
 ## Everything else — no wiring
 

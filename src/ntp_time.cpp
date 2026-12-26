@@ -9,7 +9,7 @@ DateTime utcToLocal(time_t utc, const GeoLocation& geo) {
   time_t local = utc + (time_t)geo.tzStd * 3600;
   struct tm tmv{};
   gmtime_r(&local, &tmv);
-  if (isUsDst(tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour)) {
+  if (geo.dst && isUsDst(tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour)) {
     local += 3600;
     gmtime_r(&local, &tmv);
   }
@@ -26,6 +26,7 @@ DateTime utcToLocal(time_t utc, const GeoLocation& geo) {
 #ifdef ARDUINO
 #include <Arduino.h>
 #include <WiFi.h>
+#include "button_input.h"   // setRtcAndWait
 
 bool ntpSyncRtc(const GeoLocation& geo, void (*pump)(const char* status)) {
   // Terminal status lines get a brief hold (delay 1500) so they are readable —
@@ -41,7 +42,7 @@ bool ntpSyncRtc(const GeoLocation& geo, void (*pump)(const char* status)) {
   }
   if (now <= 1600000000) { if (pump) { pump("Update: time sync failed"); delay(1500); } return false; }
   DateTime local = utcToLocal(now, geo);
-  if (!rtcWrite(local)) { if (pump) { pump("Update: time sync failed"); delay(1500); } return false; }
+  if (!buttonInput::setRtcAndWait(local))   /* core 0 owns the RTC bus */ { if (pump) { pump("Update: time sync failed"); delay(1500); } return false; }
   char msg[40];
   snprintf(msg, sizeof msg, "Update: time synced %02u:%02u", local.h, local.min);
   if (pump) { pump(msg); delay(1500); }

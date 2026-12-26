@@ -223,6 +223,8 @@ void otaPortalRun(void (*pump)(const char* status)) {
       p.putFloat("lat", lat);
       p.putFloat("lon", lon);
       p.putChar("tz", (int8_t)tz);
+      p.putUChar("geodst", 1);    // the form has no DST choice; gpsApp::begin() corrects it by zone
+      p.putUChar("geoauto", 0);   // a typed-in location wins over a GPS until switched back
       p.end();
       // Offer both a Done button (finish here) and Back (keep configuring) —
       // previously this page only had a Back link, so finishing meant Back->Done.

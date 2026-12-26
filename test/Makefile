@@ -186,6 +186,7 @@ test: $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(B
 	./$(BIN_BOOT)
 	./$(BIN_SWATCH)
 	./$(BIN_WDTHB)
+	$(MAKE) -C gps
 	bash test_ota_sign.sh
 
 # Standalone: build + run just the sanitized fuzzer.

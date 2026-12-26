@@ -92,7 +92,7 @@ bool sunTimesLocal(int y, int mon, int d, const GeoLocation& loc,
     return false;
   // DST decided at midday — the offset can't flip between dawn and dusk in a
   // way that matters for a theme switch.
-  int tz = loc.tzStd + (isUsDst(y, mon, d, 12) ? 1 : 0);
+  int tz = loc.tzStd + (loc.dst && isUsDst(y, mon, d, 12) ? 1 : 0);
   riseH = wrap(riseUt + (float)tz, 24.0f);
   setH  = wrap(setUt + (float)tz, 24.0f);
   return true;

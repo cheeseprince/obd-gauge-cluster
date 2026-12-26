@@ -25,6 +25,18 @@ void begin();
 // Poll the device and drive NavState (guarded). No-op if none was found.
 void update(NavState& s);
 
+// RTC service, same core-0 task as update() but independent of it, so the clock
+// works with no knob fitted. Refreshes NavState's cached clock about once a
+// second and performs writes queued by requestRtcSet().
+void serviceRtc(NavState& s);
+
+// Set the RTC from another core. The RTC shares its I2C bus with the knob, so
+// only the core-0 task may touch it.
+void requestRtcSet(const DateTime& t);
+
+// Same, but wait for the result (up to 1 s). True if written and read back.
+bool setRtcAndWait(const DateTime& t);
+
 // Returns true if an input device was detected during begin().
 bool present();
 

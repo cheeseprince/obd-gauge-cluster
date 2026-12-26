@@ -58,6 +58,10 @@ static volatile bool  g_tankCommitReq = false;
 static volatile float g_tankCommitGal = 0.0f;
 static volatile float g_tankPickSeed  = 0.0f;
 static portMUX_TYPE navMux = portMUX_INITIALIZER_UNLOCKED;
+// RTC write queue (one deep; the newest request wins). Guarded by navMux.
+enum class RtcReq : uint8_t { Idle, Pending, Ok, Failed };
+static RtcReq   g_rtcReq = RtcReq::Idle;
+static DateTime g_rtcWant{};
 
 namespace buttonInput {
 
@@ -91,15 +95,9 @@ void update(NavState& s) {
   const int32_t d = logic.rotation(pos);    // signed detents since last read
   const EncEvent ev = logic.button(dbState, now);
 
-  // Refresh the cached clock ~1 Hz (I2C, OUTSIDE the nav critical section).
-  static uint32_t lastRtc = 0;
-  DateTime dtNow; bool haveRtc = false;
-  if (now - lastRtc >= 1000) { lastRtc = now; haveRtc = rtcRead(dtNow); }
-
   bool saveReq = false; DateTime toSave{};   // rtcWrite deferred until after unlock (I2C)
 
   portENTER_CRITICAL(&navMux);
-  if (haveRtc) { s.rtcNow = dtNow; s.rtcValid = true; }   // sticky: a later glitch keeps the cached clock
   if (s.view == View::Menu) {
     for (int32_t i = 0; i < d; i++) menuMove(s.menu, +1);   // CW = down
     for (int32_t i = 0; i > d; i--) menuMove(s.menu, -1);   // CCW = up
@@ -109,6 +107,7 @@ void update(NavState& s) {
       else if (a == MenuAction::OpenTimeSet) { s.editDt = s.rtcNow; s.editField = 0; s.view = View::TimeSet; }
       else if (a == MenuAction::OpenVehiclePick) { s.vehSel = g_vehPickSeed; s.view = View::VehiclePick; }  // seed to Auto-detect row or the current lock (pushed by main.cpp; no `settings` access here — see g_vehCommit*/g_vehPickSeed above)
       else if (a == MenuAction::OpenTankPick) { tankPickSeed(s.tank, g_tankPickSeed); s.view = View::TankPick; }
+      else if (a == MenuAction::OpenGpsStatus) s.view = View::GpsStatus;
       // ForgetAdapter/ResetTrip must ALSO close the menu, same as CloseMenu:
       // their feedback lives OUTSIDE the menu overlay (the status overlay for
       // Forget; the gauges for Reset trip), and statusLabel/menuLabel are both
@@ -154,6 +153,13 @@ void update(NavState& s) {
         s.view = View::Menu;
       }
     }
+  } else if (s.view == View::GpsStatus) {
+    // Stays open until pressed (turning does nothing), then back to the menu.
+    if (ev == EncEvent::PressShort) {
+      if (ui::alarmShown()) ui::ackAlarm();               // an alarm covers this page too
+      else                  s.view = View::Menu;
+    }
+    if (ev == EncEvent::PressLong) s.view = View::Menu;
   } else {
     const int32_t step = logic.paced(d, now);             // a fast spin must not jump whole pages
     if (step > 0) nav::cursorNext(s);                     // CW / right = next stat
@@ -167,6 +173,49 @@ void update(NavState& s) {
   portEXIT_CRITICAL(&navMux);
 
   if (saveReq) rtcWrite(toSave);   // I2C write outside the critical section (core 0)
+}
+
+void serviceRtc(NavState& s) {
+  portENTER_CRITICAL(&navMux);
+  const bool want = g_rtcReq == RtcReq::Pending;
+  const DateTime t = g_rtcWant;
+  portEXIT_CRITICAL(&navMux);
+  static uint32_t lastRtc = 0;
+  if (want) {
+    const bool ok = rtcWrite(t);     // I2C, outside the critical section
+    portENTER_CRITICAL(&navMux);
+    g_rtcReq = ok ? RtcReq::Ok : RtcReq::Failed;
+    if (ok) { s.rtcNow = t; s.rtcValid = true; }
+    portEXIT_CRITICAL(&navMux);
+    return;
+  }
+  if (millis() - lastRtc < 1000) return;
+  lastRtc = millis();
+  DateTime dt;
+  if (!rtcRead(dt)) return;          // sticky: a glitch keeps the cached clock
+  portENTER_CRITICAL(&navMux);
+  s.rtcNow = dt;
+  s.rtcValid = true;
+  portEXIT_CRITICAL(&navMux);
+}
+
+void requestRtcSet(const DateTime& t) {
+  portENTER_CRITICAL(&navMux);
+  g_rtcWant = t;
+  g_rtcReq = RtcReq::Pending;
+  portEXIT_CRITICAL(&navMux);
+}
+
+bool setRtcAndWait(const DateTime& t) {
+  requestRtcSet(t);
+  for (int i = 0; i < 100; i++) {
+    delay(10);
+    portENTER_CRITICAL(&navMux);
+    const RtcReq r = g_rtcReq;
+    portEXIT_CRITICAL(&navMux);
+    if (r != RtcReq::Pending) return r == RtcReq::Ok;
+  }
+  return false;
 }
 
 // One-shot: returns the latest menu action queued by the core-0 task, then clears.

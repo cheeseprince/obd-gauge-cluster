@@ -12,6 +12,7 @@ struct GeoLocation {
   float lat = 200.0f;   // degrees north (+N).  200 = unset sentinel.
   float lon = 0.0f;     // degrees east  (+E; west is negative)
   int   tzStd = 0;      // standard-time UTC offset (hours); US DST added on top
+  bool  dst = true;     // false where US DST is not observed (Arizona, Hawaii)
 };
 
 // True when lat/lon are within valid ranges — i.e. a location has been set.

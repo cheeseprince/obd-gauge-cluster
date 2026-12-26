@@ -41,6 +41,7 @@ struct Settings {
   // stays a per-profile constant (VehicleProfile::defTankGal).
   float tankGal = 0.0f;                // NVS "tankgal"
   char  tankVeh[24] = "";              // NVS "tankveh"
+  bool  geoAuto = true;                // NVS "geoauto". With a GPS: location from it (true) or the typed-in one
 };
 
 // The tank override IF it belongs to the active profile, else 0. `activeKey` is

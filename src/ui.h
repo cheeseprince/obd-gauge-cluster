@@ -4,6 +4,7 @@
 #include "history.h"
 #include "settings.h"        // Settings
 #include "rtc.h"             // DateTime
+#include "gps/gps_view.h"    // GpsView (GPS status page)
 
 enum class Theme { Day, Night };
 
@@ -30,6 +31,11 @@ void showSplash(const DateTime& now, bool rtcValid);
 void hideSplash();
 // Press-to-dismiss + startup grace for the full-screen alarm overlay.
 void suppressAlarms(bool suppress);   // true during startup grace: hide the overlay
+// Data for the GPS status page; the pointer must stay valid.
+void setGps(const GpsView* v);
+// Hide the status overlay WITHOUT marking the OBD link up (showStatus(nullptr)
+// turns the Bluetooth icon blue). For the GPS page while OBD is disconnected.
+void hideStatusUnlinked();
 void ackAlarm();                       // dismiss the currently-shown alarm overlay
 bool alarmShown();                     // true if the overlay is currently up
 }  // namespace ui

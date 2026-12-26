@@ -11,6 +11,10 @@
 #include "alarm_holdoff.h"  // 4-second persistence gate for alarms
 #include "alarm_ack.h"      // press-to-dismiss state for the alarm overlay
 #include "sd_log.h"         // logStatus() for the menu Logging row
+#include "gps/gps_ui.h"     // GPS status page
+
+static const GpsView  g_noGps{};            // before setGps(): "no GPS"
+static const GpsView* g_gps = &g_noGps;
 
 // File-scope hold-off instance (one shared instance so greens always reset timers).
 static AlarmHoldoff alarmHold;
@@ -496,6 +500,7 @@ bool alarmShown() { return g_alarmShown; }
 void begin(const Settings& s) {
   buildQuad();
   buildFocus();
+  gpsui::build();          // a screen, so alarms cover it
   buildAlarm();            // alarm banner on lv_layer_top() — created once, hidden by default
   buildStatus();           // status overlay on lv_layer_top() — hidden by default
   buildMenu();             // settings menu overlay on lv_layer_top() — hidden by default
@@ -524,6 +529,13 @@ void showStatus(const char* msg, Theme t) {
     t == Theme::Night ? lv_color_hex(0xFF7A00) : lv_color_white(), 0);
   lv_label_set_text(statusLabel, msg);
   lv_obj_clear_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
+}
+
+void setGps(const GpsView* v) { g_gps = v ? v : &g_noGps; }
+
+void hideStatusUnlinked() {
+  if (btLabel) lv_obj_set_style_text_color(btLabel, lv_color_hex(0x666666), 0);
+  lv_obj_add_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
 }
 
 void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& now) {
@@ -602,6 +614,8 @@ void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& no
     { MenuItem::WifiSetup,     "WiFi setup",    nullptr   },
     { MenuItem::CheckUpdate,   "Check update / time sync", nullptr },
     { MenuItem::Version,       "Version",       nullptr   },
+    { MenuItem::GpsStatus,     "GPS status",    g_gps->silent ? "[ NO GPS ]" : g_gps->fix.valid ? "[ FIX ]" : "[ NO FIX ]" },
+    { MenuItem::Location,      "Location",      s.geoAuto ? "[ GPS ]" : "[ MANUAL ]" },
     { MenuItem::Close,         "Close",         nullptr   },
   };
   constexpr int MENU_ROWS = (int)(sizeof(rows) / sizeof(rows[0]));
@@ -736,7 +750,9 @@ void showSplash(const DateTime& now, bool rtcValid) {
 void hideSplash() { lv_obj_add_flag(splashScreen, LV_OBJ_FLAG_HIDDEN); }
 
 void render(const GaugeSet& gs, const NavState& navState, Theme theme, const HistorySet& hist, bool metric) {
-  if (navState.view != View::Focus) {
+  if (navState.view == View::GpsStatus) {
+    gpsui::renderStatus(*g_gps, theme == Theme::Night, metric);
+  } else if (navState.view != View::Focus) {
     // --- Quad page ---
     if (lv_scr_act() != quadScreen) lv_scr_load(quadScreen);
     {
