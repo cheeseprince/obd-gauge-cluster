@@ -58,6 +58,30 @@
 // reclaimed when idle. The [BOOT] banner's heap figure shows the real delta.
 size_t getArduinoLoopTaskStackSize(void) { return 16384; }
 
+#if !MOCK_OBD
+// Roll back a freshly installed image that does not survive its first 20 s.
+//
+// The core's initArduino() approves the image before setup() even runs unless
+// this returns true, so the 20 s check in loop() never had anything to decide.
+// C linkage: the core's weak definition is in a .c file. Verify with nm after
+// building: the symbol must read T, not W. Not in mock builds, which have no
+// loop() check and would be rolled back on every restart.
+extern "C" bool verifyRollbackLater() { return true; }
+
+// Approve the running image. Also called before every DELIBERATE restart: until
+// the image is approved, the bootloader takes any restart for a crash and goes
+// back to the old version. The watchdog restart must not call this.
+static void confirmRunningImage() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  esp_ota_mark_app_valid_cancel_rollback();
+  Serial.println("[OTA] running image marked valid (rollback cancelled)");
+}
+#else
+static void confirmRunningImage() {}
+#endif
+
 // Unknown/empty registry key (fresh device) falls back to the Generic profile.
 extern const VehicleProfile GENERIC_PROFILE;
 
@@ -338,12 +362,7 @@ void loop() {
   // bootloader keeps it. A freshly-OTA'd image that crashes before this is rolled
   // back to the previous partition on the next boot (needs the IDF bootloader
   // rollback config; harmless no-op otherwise, and on a non-pending image).
-  static bool otaConfirmed = false;
-  if (!otaConfirmed && now > 20000) {
-    otaConfirmed = true;
-    esp_ota_mark_app_valid_cancel_rollback();
-    Serial.println("[OTA] running image marked valid (rollback cancelled)");
-  }
+  if (now > 20000) confirmRunningImage();
 #endif
 
 #if !MOCK_OBD
@@ -514,6 +533,7 @@ void loop() {
       // pump keeps LVGL served so status text actually paints. Both flows end
       // in a restart — the cleanest way back to a normal radio/OBD state
       // (the knob's WiFi must rejoin the adapter's AP from scratch anyway).
+      confirmRunningImage();               // they end in a restart, maybe within 20 s of boot
       g_suspendObd = true;
       delay(150);                          // let an in-flight poll() finish
 #if defined(BLE_OBD) && !defined(MOCK_OBD)
@@ -645,6 +665,7 @@ void loop() {
       Serial.printf("[VEHICLE] locked to %s (%s) — restarting\n", key, profileLabelAt(vehSel - 1));
     }
     saveSettings(settings);
+    confirmRunningImage();
     delay(100);
     ESP.restart();
   }
@@ -756,6 +777,7 @@ void loop() {
         settings.vehicleKey[sizeof settings.vehicleKey - 1] = '\0';
         saveSettings(settings);
         Serial.printf("[VIN] auto-detected %s — restarting\n", target);
+        confirmRunningImage();
         delay(100);
         ESP.restart();
       }
