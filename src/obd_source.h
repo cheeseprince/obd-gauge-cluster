@@ -79,7 +79,16 @@ inline uint32_t staleMsForTier(uint8_t tier) {
 // value frozen in an alarm zone can't latch red forever). A fresh read clears stale.
 // When the link is DOWN the per-tier window blanks as before (the connecting overlay
 // covers the screen anyway). A never-read stat (valid==false) stays "--".
+//
+// RECONNECT GUARD: a value already this old when the link comes back says nothing
+// about the vehicle now, so it must not raise an alarm until it is read again
+// (up to ~35 s on the slow tiers). After a SHORT dropout values stay trusted:
+// waiting then would delay a real alarm.
+static const uint32_t PRELINK_MAX_AGE_MS = 60000;
 inline void applyReadings(GaugeSet& s, const ObdReadings& r, uint32_t now) {
+  const bool linkCameUp = r.linkUp && !s.linkWasUp;
+  if (linkCameUp) s.linkUpMs = now;
+  s.linkWasUp = r.linkUp;
   // OIL P alarm arming: confirmed-running = link up + FRESH RPM at running speed
   // (freshness via the poll stamp — a held stale RPM must disarm; see gauge_model.h).
   {
@@ -89,6 +98,11 @@ inline void applyReadings(GaugeSet& s, const ObdReadings& r, uint32_t now) {
   }
   for (int i = 0; i < STAT_COUNT; i++) {
     s.g[i].needsSetup = r.needsSetup[i];            // "--" vs "SET UP" (see ObdReadings)
+    // Set only at the moment the link returns, cleared by the next read. Not worked
+    // out afresh each time: that comparison would wrap on a link up for 25 days.
+    const bool old = (int32_t)(s.linkUpMs - r.ms[i]) > (int32_t)PRELINK_MAX_AGE_MS;
+    if (linkCameUp) s.g[i].preLink = r.valid[i] && old;
+    else if (!old)  s.g[i].preLink = false;
     if (!r.valid[i]) {                              // never read -> "--"
       s.g[i].valid = false; s.g[i].stale = false;
       continue;

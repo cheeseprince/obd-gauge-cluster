@@ -937,7 +937,7 @@ void render(const GaugeSet& gs, const NavState& navState, Theme theme, const His
       if (!isDisplayed(i)) continue;         // skip hidden helpers / deactivated
       // Stale (held, dead PID) values are frozen data — treat as Green so they can
       // neither trigger a new alarm nor keep one latched forever.
-      Zone z = (gs.g[i].valid && !gs.g[i].stale)
+      Zone z = (gs.g[i].valid && !gs.g[i].stale && !gs.g[i].preLink)
                  ? zoneForStat(gs, i) : Zone::Green;
       hot[i] = alarmHold.confirmed(i, z, now);
     }

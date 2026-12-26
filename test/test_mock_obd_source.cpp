@@ -142,6 +142,32 @@ int main() {
           "cross-core skew: ms just ahead of now is fresh, not stale (no grey flicker)");
   }
 
+  {
+    // RECONNECT GUARD: a reading from before a long dropout must not raise an
+    // alarm when the link returns, until it has been read again. After a short
+    // dropout it still counts, so a real alarm is not delayed.
+    const int t = (int)StatId::Trans;
+    GaugeSet g; ObdReadings r;
+    r.linkUp = true; r.v[t] = 270.0f; r.valid[t] = true; r.ms[t] = 100000;
+    applyReadings(g, r, 100000);
+    check(!g.g[t].preLink, "reconnect: live reading counts");
+    r.linkUp = false; applyReadings(g, r, 105000);
+    r.linkUp = true;  applyReadings(g, r, 130000);
+    check(!g.g[t].preLink, "reconnect: 30 s old after a short dropout still counts");
+    r.linkUp = false; applyReadings(g, r, 131000);
+    r.linkUp = true;  applyReadings(g, r, 700000);
+    check(g.g[t].preLink && g.g[t].valid, "reconnect: 10 min old is shown but cannot alarm");
+    applyReadings(g, r, 705000);
+    check(g.g[t].preLink, "reconnect: still not re-read");
+    r.ms[t] = 706000; applyReadings(g, r, 706000);
+    check(!g.g[t].preLink, "reconnect: fresh reading counts again");
+    // Link up without a break for 30 days: past half the millis() range, a live
+    // reading must still count.
+    const uint32_t later = 700000u + 30u * 86400000u;
+    r.ms[t] = later; applyReadings(g, r, later);
+    check(!g.g[t].preLink, "reconnect: guard never trips during a long unbroken link");
+  }
+
   printf(failures ? "\n%d FAILED\n" : "\nALL PASS\n", failures);
   return failures ? 1 : 0;
 }
