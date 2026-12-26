@@ -21,7 +21,7 @@ LV_O   := $(patsubst $(LVGL)/src/%.c,obj/lvgl/%.o,$(LV_C))
 APP_CPP:= $(SRC)/ui.cpp $(SRC)/readouts.cpp $(SRC)/vehicle_active.cpp $(SRC)/vehicle_registry.cpp \
           $(wildcard $(SRC)/vehicles/*.cpp) \
           $(SRC)/gauge_model.cpp $(SRC)/nav_model.cpp \
-          $(SRC)/pid_decode.cpp $(SRC)/settings_menu.cpp $(SRC)/rtc.cpp $(SRC)/history.cpp $(SRC)/settings.cpp $(SRC)/alarm_holdoff.cpp $(SRC)/solar.cpp main.cpp
+          $(SRC)/pid_decode.cpp $(SRC)/settings_menu.cpp $(SRC)/rtc.cpp $(SRC)/history.cpp $(SRC)/settings.cpp $(SRC)/alarm_holdoff.cpp $(SRC)/solar.cpp $(SRC)/gps/gps_ui.cpp main.cpp
 APP_O  := $(patsubst %.cpp,obj/app/%.o,$(notdir $(APP_CPP)))
 
 snapshot: $(LV_O) $(APP_O)
@@ -34,7 +34,7 @@ obj/lvgl/%.o: $(LVGL)/src/%.c
 # Every header the app objects can include. Listed wholesale rather than tracked
 # per-file with -MMD: 18 translation units rebuild in seconds, and a snapshot
 # tool that renders the README images must never be subtly out of date.
-APP_H  := $(wildcard $(SRC)/*.h) $(wildcard $(SRC)/vehicles/*.h) $(wildcard $(INC)/*.h) Arduino.h
+APP_H  := $(wildcard $(SRC)/*.h) $(wildcard $(SRC)/gps/*.h) $(wildcard $(SRC)/vehicles/*.h) $(wildcard $(INC)/*.h) Arduino.h
 
 # App objects land in a flat obj/app/ but their sources are spread across $(SRC)
 # and $(SRC)/vehicles, so one explicit rule is generated per entry in APP_CPP,

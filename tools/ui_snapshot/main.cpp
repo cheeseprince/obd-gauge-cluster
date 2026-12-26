@@ -226,6 +226,32 @@ int main() {
   dumpPpm("forget_adapter.ppm");
   ui::showStatus(nullptr, Theme::Day);
 
+  // GPS status page, with an invented position in New York, and an engine alarm over it.
+  {
+    static GpsView v;
+    v.silent = false;
+    v.fix.valid = true; v.fix.satsUsed = 9; v.fix.speedMph = 34; v.fix.courseDeg = 87; v.fix.courseValid = true;
+    snprintf(v.pos, sizeof v.pos, "40.7100, -74.0100"); snprintf(v.when, sizeof v.when, "Thu 12/17 09:44 EST");
+    v.st.fixType = 3; v.st.hdop = 1.1; v.st.altValid = true; v.st.altitudeM = 12; v.st.antenna = AntennaState::Ok;
+    v.firstFixS = 41; v.lastFixS = 0; v.rate = 6; v.seq = 1;
+    const int gp[] = {44, 0, 41, 0, 27, 38, 0, 17, 33, 46, 22}, bd[] = {39, 28, 0, 35, 19};
+    v.st.gps.inView = v.st.gps.count = 11; v.st.beidou.inView = v.st.beidou.count = 5;
+    for (int i = 0; i < 11; i++) v.st.gps.sats[i].snr = gp[i];
+    for (int i = 0; i < 5; i++) v.st.beidou.sats[i].snr = bd[i];
+    ui::setGps(&v);
+    nav.view = View::GpsStatus;
+    ui::render(gs, nav, Theme::Day, hist, false); lv_refr_now(nullptr); dumpPpm("gps_status_day.ppm");
+    ui::render(gs, nav, Theme::Night, hist, true); lv_refr_now(nullptr); dumpPpm("gps_status_night.ppm");
+    GaugeSet hot = gs; hot.g[(int)StatId::Trans].value = 270;
+    ui::suppressAlarms(false);
+    for (int i = 0; i < 1500; i++) { v.seq++; ui::render(hot, nav, Theme::Day, hist, false); }
+    if (!ui::alarmShown()) { printf("ALARM NOT SHOWN over the GPS page\n"); return 1; }
+    lv_refr_now(nullptr); dumpPpm("gps_status_alarm.ppm");
+    ui::suppressAlarms(true);
+    ui::render(gs, nav, Theme::Day, hist, false);
+    nav.view = View::Quad;
+  }
+
   // Boot splash — rendered last so nothing else disturbs the screen it loads.
   ui::showSplash(nav.rtcNow, nav.rtcValid);
   lv_refr_now(nullptr);

@@ -27,6 +27,8 @@
 #include "vehicle_registry.h"
 #include "pid_decode.h"        // effectiveTankGal — the mock build gets it no other way
 #include "vin.h"
+#include "gps/gps_app.h"       // clock and location from an optional GPS
+#include "gps/gps_input.h"
 #ifndef FW_DATE
 #define FW_DATE __DATE__
 #endif
@@ -113,6 +115,8 @@ namespace buttonInput { MenuAction consumeMenuAction(); bool consumeVehicleCommi
 static void inputTaskCore0(void* /*arg*/) {
   for (;;) {
     buttonInput::update(navState);   // encoder / buttons -> navState (under navMux)
+    buttonInput::serviceRtc(navState);   // outside update(), which stops early with no knob
+    gpsInput::poll();
     vTaskDelay(pdMS_TO_TICKS(3));
   }
 }
@@ -270,6 +274,8 @@ void setup() {
   theme = settings.night ? Theme::Night : Theme::Day;
   display::setBacklight(settings.brightnessPct);
   ui::begin(settings);
+  gpsApp::begin(settings);   // after ui::begin()
+  gpsInput::begin();         // GPS UART; harmless with no GPS fitted
   buttonInput::begin();  // bring up the Modulino encoder on I2C; no-op if absent
 #if HAS_SD_LOG
   sdBegin();             // init microSD (HSPI) for CSV logging
@@ -307,7 +313,7 @@ void setup() {
 
   // Input + OBD as separate core-0 tasks; input at higher priority (2 vs 1) so a
   // blocking connect can't starve the encoder. LVGL render stays on core 1 (loop).
-  xTaskCreatePinnedToCore(inputTaskCore0, "input_core0", 3072, nullptr, 2, &s_inputTask, 0);
+  xTaskCreatePinnedToCore(inputTaskCore0, "input_core0", 4096, nullptr, 2, &s_inputTask, 0);
   // 8192 (was 4096): the VIN read on connect (readVinOverIo -> parseVinReply,
   // std::string/vector parsing with exception-cleanup frames) runs on top of the
   // already-deep BLE-connect path and overflowed a 4096-byte stack, crashing
@@ -507,6 +513,12 @@ void loop() {
       saveSettings(settings);
       Serial.printf("[UNITS] %s\n", settings.metric ? "metric" : "imperial");
       break;
+    case MenuAction::ToggleLocation:
+      if (settings.geoAuto && !geoValid(settings.geo)) break;   // nothing typed in to switch to
+      settings.geoAuto = !settings.geoAuto;
+      saveSettings(settings);
+      Serial.printf("[GPS] location %s\n", settings.geoAuto ? "auto" : "manual");
+      break;
     case MenuAction::ToggleLogging:
       settings.logging = !settings.logging;
       saveSettings(settings);
@@ -680,6 +692,8 @@ void loop() {
   snap = navState;
   buttonInput::unlockNav();
 
+  gpsApp::tick(now, settings, snap);   // before the theme: it may update the location
+
   // Resolve the active night theme each tick (tri-state: Auto follows the RTC
   // solar calc; Day/Night are pins; Auto with an unset RTC holds steady). This
   // is the ONLY place the theme changes — manual cycles above just set the mode.
@@ -828,6 +842,12 @@ void loop() {
       if (!linkSeen) { linkSeen = true; linkUpSince = now; }
       ui::suppressAlarms(now - linkUpSince < 10000);
       ui::showStatus(nullptr);
+      ui::render(gauges, snap, theme, history, settings.metric);
+    } else if (snap.view == View::GpsStatus) {
+      // This page does not need the OBD link. Alarms stay off: with the link down
+      // the values are old, and one that was up when it dropped must not return.
+      ui::suppressAlarms(true);
+      ui::hideStatusUnlinked();
       ui::render(gauges, snap, theme, history, settings.metric);
     } else {
 #if defined(BLE_OBD)

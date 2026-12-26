@@ -3,7 +3,7 @@
 #include "settings_menu.h"   // MenuState
 #include "rtc.h"             // DateTime
 
-enum class View { Quad, Focus, Menu, TimeSet, VehiclePick, TankPick };
+enum class View { Quad, Focus, Menu, TimeSet, VehiclePick, TankPick, GpsStatus };
 
 struct NavState {
   View view = View::Quad;

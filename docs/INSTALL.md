@@ -113,7 +113,7 @@ auto-open the setup page as soon as you join. If it doesn't open automatically, 
 On the setup page:
 
 - **Add your home/hotspot WiFi** — needed later for over-the-air updates.
-- **Set your location** — see below.
+- **Set your location** — see below. Not needed with the optional [GPS](GPS.md).
 
 The portal stays open for **5 minutes** from when it starts; if nothing is saved before then
 it closes and the dash reboots on its own. There's no penalty for that — long-press the knob

@@ -4,14 +4,14 @@
 // Long-press settings menu — flat list, rotate to move, click to act in place.
 enum class MenuItem : uint8_t {
   NightMode, Brightness, Units, FuelTank, SetTime, Logging, ResetTrip, ForgetAdapter,
-  PickVehicle, WifiSetup, CheckUpdate, Version, Close, COUNT
+  PickVehicle, WifiSetup, CheckUpdate, Version, GpsStatus, Location, Close, COUNT
 };
 
 // What the main loop should do when a row is activated.
 enum class MenuAction : uint8_t {
   None, ToggleNight, CycleBrightness, ToggleUnits, OpenTimeSet, ToggleLogging,
   ResetTrip, ForgetAdapter, OpenVehiclePick, OpenWifiSetup, CheckUpdate, ShowVersion,
-  OpenTankPick, CloseMenu
+  OpenTankPick, OpenGpsStatus, ToggleLocation, CloseMenu
 };
 
 struct MenuState {
@@ -33,6 +33,7 @@ MenuAction menuActivate(MenuState& m);         // act on the highlighted row / c
 // are skipped by menuMove and never rendered, so they can't be activated.
 void menuSetCaps(bool hasRtc, bool hasSdLog, bool hasOta);
 bool menuItemVisible(MenuItem it);
+void menuSetGps(bool seen);   // the Location row (GPS or typed in) appears once a GPS has been seen
 
 // First row of a scrolling window of `vis` rows over a list of `n`, chosen so
 // `cursor` is inside it. Both the settings menu and the tank picker outgrew the
