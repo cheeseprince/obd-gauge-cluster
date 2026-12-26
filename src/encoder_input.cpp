@@ -21,7 +21,20 @@
 #include "ui.h"               // ui::alarmShown / ui::ackAlarm (press-to-dismiss)
 #include "vehicle_registry.h"  // profileCount (Pick Vehicle cursor range)
 
-static ModulinoKnob knob;
+// ModulinoKnob::get() returns 0 when the I2C read fails, which looks like a real
+// position: the cursor would jump by the whole count and back. This reports the
+// failure instead, and gets position and button from ONE transfer.
+class Knob : public ModulinoKnob {
+ public:
+  bool sample(int16_t& pos, bool& pressed) {
+    uint8_t b[3];
+    if (!read(b, 3)) return false;
+    pos = (int16_t)(b[0] | (b[1] << 8));
+    pressed = b[2] != 0;
+    return true;
+  }
+};
+static Knob knob;
 static EncoderLogic logic;
 static bool g_present = false;
 static volatile MenuAction g_menuAction = MenuAction::None;  // set on core 0, consumed by loop() (core 1)
@@ -65,8 +78,9 @@ void update(NavState& s) {
   if (now - lastRead < 15) return;          // throttle I2C reads to ~66 Hz
   lastRead = now;
 
-  const int16_t pos = knob.get();           // refreshes the pressed flag
-  const bool rawPressed = knob.isPressed();
+  int16_t pos;
+  bool rawPressed;
+  if (!knob.sample(pos, rawPressed)) return;   // failed read: skip this pass, the next one catches up
 
   // Debounce the button (the raw line bounces — see bring-up log).
   static bool dbState = false, lastRaw = false;
@@ -141,8 +155,9 @@ void update(NavState& s) {
       }
     }
   } else {
-    for (int32_t i = 0; i < d; i++) nav::cursorNext(s);   // CW / right = next stat
-    for (int32_t i = 0; i > d; i--) nav::cursorPrev(s);   // CCW / left = prev stat
+    const int32_t step = logic.paced(d, now);             // a fast spin must not jump whole pages
+    if (step > 0) nav::cursorNext(s);                     // CW / right = next stat
+    if (step < 0) nav::cursorPrev(s);                     // CCW / left = prev stat
     if (ev == EncEvent::PressShort) {
       if (ui::alarmShown()) ui::ackAlarm();               // dismiss the alarm overlay
       else                  nav::press(s);                // else normal Focus / back nav
