@@ -34,7 +34,7 @@ both ride the same I²C bus; no extra wires.
 With a GPS the gauge sets its own clock, time zone and sunrise/sunset times. Without one,
 nothing changes. See [`GPS.md`](GPS.md) for what it does and what it stores.
 
-![Optional GPS: one Grove cable, panel to receiver](images/wiring_gps.png)
+![Wiring with the optional GPS: knob on the I²C-OUT port, GPS on the UART port](images/wiring_gps.png)
 
 | Printed on the CrowPanel | Grove GPS (Air530Z) |
 | :--- | :--- |

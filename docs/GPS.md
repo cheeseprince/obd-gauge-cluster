@@ -38,7 +38,7 @@ to MANUAL. A GPS then only sets the clock.
 | Cable | Standard 4-wire Grove cable |
 | Display | CrowPanel Advance 3.5", board V1.4 |
 
-![Wiring: one Grove cable](images/wiring_gps.png)
+![Wiring: knob on the I²C-OUT port, GPS on the UART port](images/wiring_gps.png)
 
 On the test drive it found its position 106 seconds after power-on, using 10
 satellites. Other receivers that send NMEA at 9600 baud may work, but have not been tried. Wiring
