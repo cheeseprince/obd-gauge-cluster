@@ -16,8 +16,10 @@ from matplotlib.patches import FancyBboxPatch
 OUT = Path(__file__).resolve().parents[2] / "docs" / "images" / "wiring_gps.png"
 BLACK, RED, BLUE, YELLOW, GREY = "#222222", "#d0342c", "#1f6fd0", "#dda000", "#8a8f98"
 # gauge side, its GPIO, colour, far side
-KNOB = [("GND", "", BLACK, "GND"), ("3V3", "", RED, "3V3"), ("SDA", "GPIO 15", BLUE, "SDA"), ("SCL", "GPIO 16", YELLOW, "SCL")]
-GPS = [("RX1", "GPIO 18", YELLOW, "TX"), ("TX1", "GPIO 17", GREY, "RX"), ("3V3", "", RED, "VCC"), ("GND", "", BLACK, "GND")]
+KNOB = [("GND", "", BLACK, "GND"), ("3V3", "", RED, "3V3"),
+        ("SDA", "GPIO 15", BLUE, "SDA"), ("SCL", "GPIO 16", YELLOW, "SCL")]
+GPS = [("RX1", "GPIO 18", YELLOW, "TX"), ("TX1", "GPIO 17", GREY, "RX"),
+       ("3V3", "", RED, "VCC"), ("GND", "", BLACK, "GND")]
 W, H = 1157, 900
 
 fig, ax = plt.subplots(figsize=(W / 100, H / 100), dpi=100)
@@ -64,7 +66,8 @@ cable(270, KNOB, "Grove ↔ Qwiic cable", "SparkFun B082MM52ZR")
 ax.plot([95, 411], [450, 450], color="#c3cad6", lw=1.2, ls=(0, (4, 4)))
 put(90, 611, "UART port", 12.5, "#333333", "bold", "left")
 cable(655, GPS, "Standard Grove cable", "no crossover needed")
-put(W / 2, 851, "The two ports look alike: check the printed pin names. Give the GPS antenna a clear view of the sky.", 11, "#555555")
+put(W / 2, 851, "The two ports look alike: check the printed pin names. "
+    "Give the GPS antenna a clear view of the sky.", 11, "#555555")
 fig.subplots_adjust(0, 0, 1, 1)
 fig.savefig(OUT, metadata={"Software": None})
 print("wrote", OUT)
