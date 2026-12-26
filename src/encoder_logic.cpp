@@ -22,3 +22,10 @@ EncEvent EncoderLogic::button(bool pressed, uint32_t nowMs) {
   }
   return EncEvent::None;                      // idle
 }
+
+int32_t EncoderLogic::paced(int32_t d, uint32_t nowMs) {
+  if (d == 0 || (stepped_ && nowMs - lastStepMs_ < STEP_MS)) return 0;
+  stepped_ = true;
+  lastStepMs_ = nowMs;
+  return d > 0 ? 1 : -1;
+}

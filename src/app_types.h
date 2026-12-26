@@ -14,4 +14,8 @@ enum class StatId { Trans, Oil, Boost, Coolant, Volts, Intake, Rpm, Speed,
                     OilP, Gear, COUNT };
 inline constexpr int STAT_COUNT = (int)StatId::COUNT;
 
-struct GaugeSet { Gauge g[STAT_COUNT]; };
+struct GaugeSet {
+  Gauge    g[STAT_COUNT];
+  bool     linkWasUp = false;   // link state applyReadings() saw last
+  uint32_t linkUpMs  = 0;       // when it last saw the link come up
+};
