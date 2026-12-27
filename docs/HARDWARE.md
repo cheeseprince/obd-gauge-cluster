@@ -66,8 +66,9 @@ push), on the I²C bus. It won because:
 
 See [`WIRING.md`](WIRING.md) for the one cable it needs.
 
-The gauge decides at start-up: a knob if it finds one, otherwise touch, never both. After adding or
-removing a knob, restart the gauge. The published case has an opening for the knob.
+The gauge looks for the knob at start-up. Without one, everything works by touch. With one, touch
+works in the settings, and on the gauge pages too if you turn it on there. After adding or removing a
+knob, restart the gauge. The published case has an opening for the knob.
 
 ## OBD adapter
 

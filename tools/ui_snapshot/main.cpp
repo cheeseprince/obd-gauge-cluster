@@ -224,11 +224,12 @@ int main() {
         dumpPpm(f);
       }
     };
+    menuSetTouch(true);
     n.view = View::Menu;        shot("menu");
-    // The cursor in the middle and on the last row: the list must scroll with it.
-    menuMove(n.menu, +1); for (int k = 0; k < 6; k++) menuMove(n.menu, +1);
-    shot("menu_mid");
-    n.menu.sel = (uint8_t)MenuItem::Close; shot("menu_end");
+    // The knob in the middle and on the last row.
+    for (int k = 0; k < 7; k++) menuMove(n.menu, +1);
+    n.menuTop = 2; shot("menu_mid");
+    n.menu.sel = (uint8_t)MenuItem::Close; n.menuTop = (uint8_t)(menuVisibleCount() - 6); shot("menu_end");
     n.menu.armed = MenuItem::ForgetAdapter; shot("knob_confirm");
     n.menu.armed = MenuItem::COUNT;
     n.view = View::TimeSet;     shot("knob_clock");
@@ -237,6 +238,7 @@ int main() {
     n.tank.editing = true;      shot("knob_tank_custom");
     n.view = View::AskUpdate;   shot("knob_ask");
     ui::hideSettings();
+    menuSetTouch(false);
   }
 
   // Forget-adapter confirmation overlay.
@@ -325,10 +327,10 @@ int main() {
   lv_refr_now(nullptr);
   dumpPpm("splash_day.ppm");
 
-  // --- Touch screens, for a gauge with no knob. LAST: touch mode can not be left again.
+  // --- Touch screens, for a gauge with no knob. The alarm checks count for the knob too: same screens.
   {
     ui::hideSplash();
-    ui::setTouchMode();
+    ui::setKnob(false);
     menuSetGps(true);
     NavState n;
     n.rtcNow = DateTime{2026, 12, 17, 9, 44, 0};

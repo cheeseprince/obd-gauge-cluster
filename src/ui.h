@@ -20,9 +20,8 @@ void showStatus(const char* msg, Theme t = Theme::Day);
 // question), or none. Once per frame; it redraws only when something changed.
 void showSettings(const NavState& n, const Settings& s, Theme th, const char* cameraDate);
 void hideSettings();                   // before a card or a WiFi flow takes the screen
-// No knob: call once, after buttonInput::begin(). The settings get touch buttons, and the
-// box that marks the knob's position on the gauges is not drawn.
-void setTouchMode();
+// Without a knob, nothing marks its position. Call once, after buttonInput::begin().
+void setKnob(bool fitted);
 // Boot identity splash. rtcValid gates the clock line: valid -> date/time,
 // invalid on an RTC board -> "--:--" (hints at a dead coin cell), invalid on a
 // no-RTC board (knob) -> no clock line at all.

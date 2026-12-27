@@ -63,30 +63,20 @@ void draw(lv_event_t* e) {
   text(ctx, g_s->title, 14, tl::kHeadH / 2, mid, dim());
 
   const lv_font_t* small = &lv_font_montserrat_14;
-  const bool knob = g_s->knob;
 
   if (g_s->kind == SettingsScreen::List) {
-    const int shown = knob ? SettingsScreen::kMaxRows : tl::kRows;
-    const bool scrolls = g_s->total > shown;
-    if (knob) text(ctx, g_s->hint, 460, tl::kHeadH / 2, small, dim(), kRight);
-    else      button(ctx, tl::kClose, LV_SYMBOL_CLOSE);
+    button(ctx, tl::kClose, LV_SYMBOL_CLOSE);
     for (int i = 0; i < g_s->n; i++) {
       const TRect r = tl::row(i);
       const int y = r.y + r.h / 2;
-      // The knob's highlight stops short of the scroll bar.
-      if (g_s->rows[i].marked) box(ctx, {r.x, r.y, (int16_t)(r.w - (knob ? 10 : 0)), r.h}, accent(), 1, 6);
+      if (g_s->rows[i].marked) box(ctx, r, accent(), 1, 6);
       else box(ctx, {(int16_t)(r.x + 14), (int16_t)(r.y + r.h - 1), (int16_t)(r.w - 28), 1}, panel(), 0, 0);
       text(ctx, g_s->rows[i].name, 20, y, mid, fg());
       text(ctx, g_s->rows[i].val, 460, y, mid, fg(), kRight);
     }
-    if (knob && scrolls) {                                  // where in the list we are
-      const int h = 320 - tl::kHeadH, bar = h * shown / g_s->total;
-      box(ctx, {474, tl::kHeadH, 4, (int16_t)h}, panel(), 0, 2);
-      box(ctx, {474, (int16_t)(tl::kHeadH + h * g_s->top / g_s->total), 4, (int16_t)bar}, dim(), 0, 2);
-    }
-    if (!knob && scrolls) {
+    if (g_s->total > tl::kRows) {
       button(ctx, tl::kUp, LV_SYMBOL_UP, false, g_s->top > 0);
-      button(ctx, tl::kDown, LV_SYMBOL_DOWN, false, g_s->top + shown < g_s->total);
+      button(ctx, tl::kDown, LV_SYMBOL_DOWN, false, g_s->top + tl::kRows < g_s->total);
     }
     if (g_s->select) button(ctx, tl::kSelect, "Select + restart", true);
     return;
@@ -99,16 +89,13 @@ void draw(lv_event_t* e) {
     text(ctx, g_s->hint, 240, 232, small, dim(), kCentre);
     return;
   }
-  if (knob) {
-    text(ctx, g_s->hint, 240, 230, small, dim(), kCentre);
-  } else {
-    button(ctx, tl::kLeftBtn, g_s->left);
-    button(ctx, tl::kRightBtn, g_s->right, true);
-    button(ctx, tl::kMinus, LV_SYMBOL_MINUS, false, true, big);
-    button(ctx, tl::kPlus, LV_SYMBOL_PLUS, false, true, big);
-  }
+  button(ctx, tl::kLeftBtn, g_s->left);
+  button(ctx, tl::kRightBtn, g_s->right, true);
+  button(ctx, tl::kMinus, LV_SYMBOL_MINUS, false, true, big);
+  button(ctx, tl::kPlus, LV_SYMBOL_PLUS, false, true, big);
+  text(ctx, g_s->hint, 240, 165, small, dim(), kCentre);
   if (g_s->kind == SettingsScreen::Number) {
-    text(ctx, g_s->text, 240, knob ? 150 : 110, &lv_font_montserrat_48, fg(), kCentre);
+    text(ctx, g_s->text, 240, 110, &lv_font_montserrat_48, fg(), kCentre);
     return;
   }
   static const char* const kNames[5] = {"Year", "Month", "Day", "Hour", "Minute"};

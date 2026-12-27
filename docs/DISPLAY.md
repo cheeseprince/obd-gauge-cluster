@@ -153,7 +153,13 @@ The trend window is **5 minutes**: a 300-sample ring at 1 Hz (`HISTORY_LEN` in `
 
 ## Touch
 
-Used only when no knob is found at start-up.
+| | Gauge pages | Settings | An alarm |
+| :--- | :--- | :--- | :--- |
+| No knob | Touch | Touch | Tap |
+| Knob, **Touch** set to *settings only* (default) | Knob | Knob or touch | Press or tap |
+| Knob, **Touch** set to *all pages* | Knob or touch | Knob or touch | Press or tap |
+
+The **Touch** row is in the settings when a knob is connected.
 
 | Screen | Gesture | Does |
 | :--- | :--- | :--- |

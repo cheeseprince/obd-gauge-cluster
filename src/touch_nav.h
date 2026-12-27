@@ -24,11 +24,24 @@ struct TouchResult {
   float tankGal = 0;
 };
 
-// Apply one gesture. `vehicleRows` = profiles + the Auto-detect row.
+// Apply one gesture. `vehicleRows` = profiles + the Auto-detect row. `pagesLocked`: a knob
+// is fitted and touch is set to settings only, so brushing the gauges must do nothing.
 TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int vehicleRows,
-                       Cover cover = Cover::None);
+                       Cover cover = Cover::None, bool pagesLocked = false);
 
 // A number for "what can be pressed right now", for TouchGuard: it changes with the view,
 // a question or editor on it, an alarm, a card, and the number of settings rows (a GPS
 // that is found adds three, which moves the ones below).
 uint32_t touchScreen(const NavState& s, bool alarmShown, Cover cover);
+
+// The same for the knob: what a turn or a press may do, given what is on the screen.
+enum class KnobUse : uint8_t {
+  Normal,
+  AckAlarm,    // the alarm lies over a settings screen: a press dismisses it
+  CloseCard,   // a press closes the card (Version)
+  Nothing      // what it would change can not be seen
+};
+KnobUse knobUse(View v, bool alarmShown, Cover cover, bool pressed);
+
+// Keep the knob's row on the screen, moving a list no further than needed.
+int listFollow(int top, int cursor);

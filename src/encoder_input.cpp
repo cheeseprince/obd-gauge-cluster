@@ -40,7 +40,8 @@ class Knob : public ModulinoKnob {
 static Knob knob;
 static EncoderLogic logic;
 static bool g_present = false;
-static bool g_touch = false;     // no knob: the touch panel is the input
+static bool g_touch = false;     // the touch panel answered
+static volatile bool g_touchPages = false;   // see setTouchPages()
 static TouchLogic touchLogic;
 static TouchGuard touchGuard;
 static volatile bool g_card = true;      // see setCard(); the start-up picture comes first
@@ -94,7 +95,9 @@ static void onMenuAction(NavState& s, MenuAction a) {
   else if (a != MenuAction::None)        g_menuAction = a;   // applied by loop()
 }
 
-// No knob: one reading of the touch panel. Runs on the core-0 I/O task.
+static Cover coverNow() { return g_card ? Cover::Card : ui::statusShown() ? Cover::Status : Cover::None; }
+
+// One reading of the touch panel. Runs on the core-0 I/O task.
 static void updateTouch(NavState& s, uint32_t now) {
   TouchSample p{false, 0, 0};
   if (!touchInput::read(p)) {                 // I2C: outside the lock
@@ -106,10 +109,10 @@ static void updateTouch(NavState& s, uint32_t now) {
 
   portENTER_CRITICAL(&navMux);
   const bool alarm = ui::alarmShown();
-  const Cover cover = g_card ? Cover::Card : ui::statusShown() ? Cover::Status : Cover::None;
+  const Cover cover = coverNow();
   TouchEvent e = touchLogic.update(p, now);
   if (touchGuard.drop(p.down, touchScreen(s, alarm, cover), now)) { touchLogic.cancel(); e = TouchEvent{}; }
-  const TouchResult r = touchApply(s, e, alarm, profileCount() + 1, cover);
+  const TouchResult r = touchApply(s, e, alarm, profileCount() + 1, cover, g_present && !g_touchPages);
   if (r.closeCard) g_cardTap = true;
   if (r.ackAlarm) ui::ackAlarm();
   if (r.action != MenuAction::None) onMenuAction(s, r.action);
@@ -129,12 +132,9 @@ void begin() {
   g_present = knob.begin();      // auto-discovers the knob (0x3A / 0x74)
   menuSetCaps(HAS_RTC, HAS_SD_SLOT, HAS_OTA);   // dash: all true — full menu
   Serial.printf("[encoder] %s\n", g_present ? "found" : "MISSING");
-  // Touch only without a knob, so that brushing the screen can never change anything on
-  // a gauge that has one.
-  if (!g_present) {
-    g_touch = touchInput::begin();
-    Serial.printf("[touch] %s\n", g_touch ? "found" : "MISSING");
-  }
+  g_touch = touchInput::begin();
+  Serial.printf("[touch] %s\n", g_touch ? "found" : "MISSING");
+  menuSetTouch(g_present && g_touch);
 }
 
 // Read the encoder and drive nav: each detent moves the cursor (CW = next),
@@ -145,7 +145,8 @@ void update(NavState& s) {
   static uint32_t lastRead = 0;
   if (now - lastRead < 15) return;          // throttle I2C reads to ~66 Hz
   lastRead = now;
-  if (g_touch) { updateTouch(s, now); return; }
+  if (g_touch) updateTouch(s, now);
+  if (!g_present) return;
 
   int16_t pos;
   bool rawPressed;
@@ -163,9 +164,18 @@ void update(NavState& s) {
   bool saveReq = false; DateTime toSave{};   // rtcWrite deferred until after unlock (I2C)
 
   portENTER_CRITICAL(&navMux);
-  if (s.view == View::Menu) {
+  const KnobUse use = knobUse(s.view, ui::alarmShown(), coverNow(), ev == EncEvent::PressShort);
+  if (use == KnobUse::AckAlarm) ui::ackAlarm();
+  else if (use == KnobUse::CloseCard) g_cardTap = true;
+  else if (use == KnobUse::Nothing) {}
+  else if (s.view == View::Menu) {
     for (int32_t i = 0; i < d; i++) menuMove(s.menu, +1);   // CW = down
     for (int32_t i = 0; i > d; i--) menuMove(s.menu, -1);   // CCW = up
+    if (d) {
+      int cur = 0;
+      while (cur < menuVisibleCount() - 1 && menuVisibleAt(cur) != (MenuItem)s.menu.sel) cur++;
+      s.menuTop = (uint8_t)listFollow(s.menuTop, cur);
+    }
     if (ev == EncEvent::PressShort) {
       onMenuAction(s, menuActivate(s.menu));
     }
@@ -179,6 +189,7 @@ void update(NavState& s) {
     int n = profileCount() + 1;                       // +1 for the Auto-detect row
     for (int32_t i = 0; i < d; i++) s.vehSel = (uint8_t)((s.vehSel + 1) % n);
     for (int32_t i = 0; i > d; i--) s.vehSel = (uint8_t)((s.vehSel + n - 1) % n);
+    if (d) s.listTop = (uint8_t)listFollow(s.listTop, s.vehSel);
     if (ev == EncEvent::PressLong)  s.view = View::Menu;                 // cancel, no change
     if (ev == EncEvent::PressShort) {                                    // select + reboot
       g_vehCommitSel = s.vehSel;
@@ -188,6 +199,7 @@ void update(NavState& s) {
   } else if (s.view == View::TankPick) {
     for (int32_t i = 0; i < d; i++) tankPickMove(s.tank, +1);
     for (int32_t i = 0; i > d; i--) tankPickMove(s.tank, -1);
+    if (d) s.listTop = (uint8_t)listFollow(s.listTop, s.tank.sel);
     // Long press always backs out, including out of Custom's edit mode, so
     // there is a way to abandon a half-typed value without committing it.
     if (ev == EncEvent::PressLong)  { s.tank.editing = false; s.view = View::Menu; }
@@ -204,14 +216,13 @@ void update(NavState& s) {
   } else if (s.view == View::GpsStatus) {
     // Stays open until pressed (turning does nothing), then back to the menu.
     if (ev == EncEvent::PressShort) {
-      if (ui::alarmShown()) ui::ackAlarm();               // an alarm covers this page too
-      else                  s.view = View::Menu;
+      s.view = View::Menu;
     }
     if (ev == EncEvent::PressLong) s.view = View::Menu;
   } else if (s.view == View::AskUpdate) {                 // "Update the camera list?" at start-up
     if (ev == EncEvent::PressShort) {
-      if (ui::alarmShown()) ui::ackAlarm();
-      else { g_menuAction = MenuAction::UpdateCameras; s.view = View::Quad; }
+      g_menuAction = MenuAction::UpdateCameras;
+      s.view = View::Quad;
     } else if (d != 0 || ev == EncEvent::PressLong) s.view = View::Quad;   // not now
   } else {                                                // Quad, Focus, Cameras
     const int32_t step = logic.paced(d, now);             // a fast spin must not jump whole pages
@@ -318,7 +329,8 @@ void setTankPickSeed(float gal) { g_tankPickSeed = gal; }
 void setVehiclePickSeed(uint8_t s) { g_vehPickSeed = s; }
 
 bool present() { return g_present; }
-bool touchMode() { return g_touch; }
+bool touchFound() { return g_touch; }
+void setTouchPages(bool on) { g_touchPages = on; }
 void setCard(bool shown) { if (shown && !g_card) g_cardTap = false; g_card = shown; }
 bool consumeCardTap() { const bool t = g_cardTap; g_cardTap = false; return t; }
 

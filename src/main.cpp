@@ -297,8 +297,9 @@ void setup() {
   ui::begin(settings);
   gpsApp::begin(settings);   // after ui::begin()
   gpsInput::begin();         // GPS UART; harmless with no GPS fitted
-  buttonInput::begin();  // bring up the Modulino encoder on I2C, or the touch panel if absent
-  if (buttonInput::touchMode()) ui::setTouchMode();
+  buttonInput::begin();  // the Modulino encoder and the touch panel, both on I2C
+  ui::setKnob(buttonInput::present());
+  buttonInput::setTouchPages(settings.touchPages);
 #if HAS_SD_LOG
   sdBegin();             // init microSD (HSPI) for CSV logging
 #endif
@@ -535,6 +536,11 @@ void loop() {
       saveSettings(settings);
       Serial.printf("[UNITS] %s\n", settings.metric ? "metric" : "imperial");
       break;
+    case MenuAction::ToggleTouchPages:
+      settings.touchPages = !settings.touchPages;
+      buttonInput::setTouchPages(settings.touchPages);
+      saveSettings(settings);
+      break;
     case MenuAction::CycleCameraRange:
       settings.camRange = nextCamRange(settings.camRange);
       saveSettings(settings);
@@ -654,7 +660,7 @@ void loop() {
                FW_DATE, FW_VERSION, OTA_ENV, stk);
       ui::hideSettings();
       buttonInput::setCard(true);          // until the next frame is drawn
-      // Not longer: alarms are not checked while it shows. By touch, a tap closes it.
+      // Not longer: alarms are not checked while it shows. A tap or a press closes it.
       uint32_t t0 = millis();
       while ((int32_t)(millis() - (t0 + 4000)) < 0 && !buttonInput::consumeCardTap()) {
         ui::showStatus(v, theme);
@@ -905,7 +911,7 @@ void loop() {
     } else {
 #if defined(BLE_OBD)
       char status[256];
-      if (buttonInput::touchMode())
+      if (!buttonInput::present() && buttonInput::touchFound())
         formatConnStatus(g_obd.connStatus(), now, status, sizeof status, "press and hold for settings");
       else
         formatConnStatus(g_obd.connStatus(), now, status, sizeof status);

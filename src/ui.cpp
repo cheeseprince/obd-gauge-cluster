@@ -18,7 +18,7 @@
 #include "gps/gps_ui.h"     // Cameras and GPS status pages
 #include "gps/gps_policy.h" // camRangeLabel for the menu row
 
-static bool g_touch = false;                // no knob: touch buttons in the settings, no cursor box
+static bool g_knob = true;                  // draw where the knob is
 static const GpsView  g_noGps{};            // before setGps(): "no GPS"
 static const GpsView* g_gps = &g_noGps;
 
@@ -467,9 +467,9 @@ void showStatus(const char* msg, Theme t) {
   lv_label_set_text(statusLabel, msg);
   lv_obj_clear_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
   g_statusShown = true;
-  // With a knob this card covers an alarm. By touch the alarm is on top, so take it down:
-  // it is from before the link dropped, and render() is not running to clear it.
-  if (g_touch && g_alarmShown) {
+  // The alarm is drawn above everything, so take it down: it is from before the link
+  // dropped, and render() is not running to clear it.
+  if (g_alarmShown) {
     g_alarmShown = false;
     lv_obj_add_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);
   }
@@ -514,6 +514,7 @@ static void menuText(MenuText& x, const Settings& s) {
     { MenuItem::NightMode,     "Night mode",    nightVal  },
     { MenuItem::Brightness,    "Brightness",    brightVal },
     { MenuItem::Units,         "Units",         unitsVal  },
+    { MenuItem::TouchPages,    "Touch",         s.touchPages ? "[ all pages ]" : "[ settings only ]" },
     { MenuItem::FuelTank,      "Fuel tank",     tankVal   },
     { MenuItem::SetTime,       "Set date/time", nullptr   },
     { MenuItem::Logging,       "Logging",       logTxt    },
@@ -539,14 +540,13 @@ static void menuText(MenuText& x, const Settings& s) {
 
 void hideSettings() { settingsui::hide(); }
 
-void setTouchMode() { g_touch = true; }
+void setKnob(bool fitted) { g_knob = fitted; }
 
 // A zeroed screen, padding included: settingsui::show() compares whole structs.
 static SettingsScreen& blankScreen(Theme th) {
   SettingsScreen& x = g_work->screen;
   memset(&x, 0, sizeof x);
   x.night = th == Theme::Night;
-  x.knob = !g_touch;
   x.pickRight = true;
   return x;
 }
@@ -554,24 +554,21 @@ static SettingsScreen& blankScreen(Theme th) {
 void showSettings(const NavState& n, const Settings& s, Theme th, const char* cameraDate) {
   if (!g_work) return;
   SettingsScreen& x = blankScreen(th);
-  const int kRows = g_touch ? tl::kRows : SettingsScreen::kMaxRows;
-  auto hint = [&](const char* h) { if (!g_touch) snprintf(x.hint, sizeof x.hint, "%s", h); };
+  auto hint = [&](const char* h) { if (g_knob) snprintf(x.hint, sizeof x.hint, "%s", h); };
   auto row = [&](const char* name, const char* val, bool marked) {
     SettingsScreen::Row& r = x.rows[x.n++];
     snprintf(r.name, sizeof r.name, "%s", name);
     snprintf(r.val, sizeof r.val, "%s", val ? val : "");
     r.marked = marked;
   };
-  // First row on the screen: by touch where the finger scrolled to, with the knob
-  // wherever keeps the chosen row in view.
-  auto window = [&](int touchTop, int cursor, int total) {
+  auto window = [&](int top, int total) {
     x.kind = SettingsScreen::List;
     x.total = (uint8_t)total;
-    x.top = (uint8_t)(g_touch ? touchTop : menuWindowTop(cursor, total, kRows));
+    x.top = (uint8_t)top;
   };
   auto ask = [&](const char* q, const char* no, const char* yes, bool pickRight) {
     x.kind = SettingsScreen::Question;
-    x.pickRight = g_touch || pickRight;
+    x.pickRight = !g_knob || pickRight;
     snprintf(x.text, sizeof x.text, "%s", q);
     snprintf(x.left, sizeof x.left, "%s", no);
     snprintf(x.right, sizeof x.right, "%s", yes);
@@ -589,19 +586,15 @@ void showSettings(const NavState& n, const Settings& s, Theme th, const char* ca
         break;
       }
       const int total = menuVisibleCount();
-      int cursor = 0;
-      while (cursor < total - 1 && menuVisibleAt(cursor) != (MenuItem)n.menu.sel) cursor++;
-      window(n.menuTop, cursor, total);
-      snprintf(x.title, sizeof x.title, "SETTINGS");
+      window(n.menuTop, total);
       char clk[24];
       if (n.rtcNow.y >= 2000) formatDateTime(n.rtcNow, clk, sizeof clk); else snprintf(clk, sizeof clk, "--:--");
-      if (g_touch) snprintf(x.title, sizeof x.title, "SETTINGS    %s", clk);
-      else         hint(clk);
+      snprintf(x.title, sizeof x.title, "SETTINGS    %s", clk);
       MenuText& t = g_work->menu;
       menuText(t, s);
-      for (int i = x.top; i < x.top + kRows && i < total; i++) {
+      for (int i = x.top; i < x.top + tl::kRows && i < total; i++) {
         const MenuItem it = menuVisibleAt(i);
-        for (const MenuRow& r : t.rows) if (r.it == it) row(r.name, r.val, !g_touch && i == cursor);
+        for (const MenuRow& r : t.rows) if (r.it == it) row(r.name, r.val, g_knob && (uint8_t)it == n.menu.sel);
       }
       break;
     }
@@ -617,16 +610,15 @@ void showSettings(const NavState& n, const Settings& s, Theme th, const char* ca
     }
     case View::VehiclePick: {
       const int total = profileCount() + 1;
-      window(n.listTop, n.vehSel, total);
-      x.select = g_touch;
+      window(n.listTop, total);
+      x.select = true;
       snprintf(x.title, sizeof x.title, "SELECT VEHICLE");
-      hint("press: select + restart    hold: cancel");
-      for (int i = x.top; i < x.top + kRows && i < total; i++)
+      for (int i = x.top; i < x.top + tl::kRows && i < total; i++)
         row(i ? profileLabelAt(i - 1) : "Auto-detect", i == 0 && s.vehicleAuto ? "in use" : "", i == n.vehSel);
       break;
     }
     case View::TankPick: {
-      snprintf(x.title, sizeof x.title, g_touch || n.tank.editing ? "FUEL TANK CAPACITY" : "FUEL TANK");
+      snprintf(x.title, sizeof x.title, "FUEL TANK CAPACITY");
       if (n.tank.editing) {
         x.kind = SettingsScreen::Number;
         snprintf(x.text, sizeof x.text, "%.1f gal", n.tank.customGal);
@@ -635,9 +627,8 @@ void showSettings(const NavState& n, const Settings& s, Theme th, const char* ca
         break;
       }
       const int total = tankRowCount();
-      window(n.listTop, n.tank.sel, total);
-      hint("press: select    hold: cancel");
-      for (int i = x.top; i < x.top + kRows && i < total; i++) {
+      window(n.listTop, total);
+      for (int i = x.top; i < x.top + tl::kRows && i < total; i++) {
         char g[20];
         if (i < TANK_PRESET_COUNT) { snprintf(g, sizeof g, "%.1f gal", TANK_PRESETS[i]); row(g, TANK_HINTS[i], i == n.tank.sel); }
         else if (i == tankRowCustom()) row("Custom size", "", i == n.tank.sel);
@@ -646,9 +637,6 @@ void showSettings(const NavState& n, const Settings& s, Theme th, const char* ca
       break;
     }
     case View::AskUpdate: {
-      // With a knob a press dismisses an alarm first, so the alarm must be what is seen.
-      // By touch it is raised above this screen anyway.
-      if (!g_touch && g_alarmShown) break;
       char q[120];
       snprintf(q, sizeof q, "Update the camera list?\n\nYours is from %s.\nNeeds WiFi. OBD stops for a few minutes.", cameraDate);
       ask(q, "Not now", "Update", true);
@@ -721,7 +709,7 @@ void render(const GaugeSet& gs, const NavState& navState, Theme theme, const His
 #if HAS_KNOB_MENU
       // Highlight cursor: a border marks the encoder-focused cell (Quad view).
       lv_obj_set_style_border_color(cells[i].box, lv_color_hex(0x00E0FF), 0);
-      lv_obj_set_style_border_width(cells[i].box, (!g_touch && id == navState.focus) ? 3 : 0, 0);
+      lv_obj_set_style_border_width(cells[i].box, (g_knob && id == navState.focus) ? 3 : 0, 0);
 #endif
       const ReadoutDef& r = READOUTS[(int)id];  // table is source of truth
       const Gauge& g = gs.g[(int)id];
@@ -897,8 +885,8 @@ void render(const GaugeSet& gs, const NavState& navState, Theme theme, const His
 
     if (show) {
       lv_obj_clear_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);   // cover the whole screen
-      // A tap dismisses the alarm, so it must be on top of the settings screens too.
-      if (g_touch) lv_obj_move_foreground(alarmOverlay);
+      // Above the settings screens too: a press or a tap dismisses it, so it must be seen.
+      lv_obj_move_foreground(alarmOverlay);
       for (int i = 0; i < STAT_COUNT; i++) {
         if (i < nAlarm) {
           int s = order[i];

@@ -109,6 +109,7 @@ void pageStep(NavState& s, int dir) {
 
 void openMenu(NavState& s) {
   s.menuFromCameras = s.view == View::Cameras;
+  s.menuTop = 0;
   s.view = View::Menu;
 }
 void closeMenu(NavState& s) { s.view = s.menuFromCameras ? View::Cameras : View::Quad; }
