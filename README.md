@@ -69,7 +69,8 @@ unchecked.
 ## What it does
 
 Tiles grouped by task, one page at a time. One rotary knob drives everything: turn to move,
-press to zoom a tile, hold for settings. Out-of-range values turn amber, then red.
+press to zoom a tile, hold for settings. **No knob? The gauge uses its touchscreen instead**
+([how](#with-or-without-the-knob)). Out-of-range values turn amber, then red.
 
 **Every screenshot below is the GMC Sierra Duramax profile — 7 pages, 27 tiles.** Other
 vehicles ship fewer and different pages; see [Vehicles it works on](#vehicles-it-works-on).
@@ -89,7 +90,7 @@ vehicles ship fewer and different pages; see [Vehicles it works on](#vehicles-it
 | ![TRIP](docs/images/page4_day.png) | ![DIAGNOSTICS](docs/images/page5_day.png) | ![MISCELLANEOUS](docs/images/page6_day.png) |
 | Instant + average economy | Air flow · EGR valve · charge air · intake | Speed · voltage · oil temp |
 
-Press the knob to zoom one tile, with a rolling trend graph coloured by alarm zone — a
+Press the knob, or tap a tile, to zoom it, with a rolling trend graph coloured by alarm zone — a
 **5-minute** window. The theme follows
 sunrise and sunset from the on-board clock; units switch imperial/metric.
 
@@ -113,6 +114,26 @@ SD-logging indicator.
 Everything logs to a microSD card at 1 Hz. **Full detail** — every tile, the alarm model, the
 status-bar states: [`docs/DISPLAY.md`](docs/DISPLAY.md). **The layout is editable** (one table
 in the vehicle profile): [`docs/CUSTOMIZING-VIEWS.md`](docs/CUSTOMIZING-VIEWS.md).
+
+### With or without the knob
+
+The knob is optional. The gauge looks for it at start-up, and with none connected it works by touch.
+It is the same firmware.
+
+| Touch | Does |
+| :--- | :--- |
+| Swipe left or right | Next or previous page |
+| Tap a tile | Zoom it. Tap again to go back |
+| Press and hold | Settings |
+| Tap an alarm | Dismiss it |
+
+| Settings | Date and time |
+| :---: | :---: |
+| ![Settings by touch, with large rows](docs/images/touch_settings.png) | ![Setting the clock by touch](docs/images/touch_clock.png) |
+
+**The knob is better while driving:** you can use it without looking, and a touchscreen you can not.
+Leaving it out saves two parts. With a knob connected, touch is off, so brushing the screen changes
+nothing.
 
 ### With an optional GPS
 
@@ -204,14 +225,15 @@ detail and how VIN selection works:** [`docs/VEHICLES.md`](docs/VEHICLES.md).
 | Part | Detail |
 | :--- | :--- |
 | Display / MCU | [Elecrow CrowPanel Advance 3.5"](https://www.elecrow.com/crowpanel-advance-3-5-hmi-esp32-ai-display-480x320-artificial-intelligent-ips-touch-screen.html) (ESP32-S3-WROOM-1-N16R8), 480×320 IPS |
-| Input | [Arduino Modulino Knob](https://store-usa.arduino.cc/products/modulino-knob) rotary encoder (I²C) |
-| Encoder cable | [SparkFun Qwiic-to-Grove cable](https://www.sparkfun.com/qwiic-cable-grove-adapter-100mm.html) (the board is Grove, the encoder is Qwiic) |
+| Input *(optional)* | [Arduino Modulino Knob](https://store-usa.arduino.cc/products/modulino-knob) rotary encoder (I²C) |
+| Knob cable *(with the knob)* | [SparkFun Qwiic-to-Grove cable](https://www.sparkfun.com/qwiic-cable-grove-adapter-100mm.html) (the board is Grove, the encoder is Qwiic) |
 | Storage | A microSD card (FAT32) for logging — the slot is on-board |
 | OBD adapter | A **BLE** ELM327 — see [Adapters](docs/ADAPTERS.md) |
 | GPS *(optional)* | Seeed Studio [Grove GPS (Air530Z)](https://wiki.seeedstudio.com/Grove-GPS-Air530/) and a standard Grove cable — see [GPS](docs/GPS.md) |
 | Power | Vehicle USB (switched 5 V) → board USB-C |
 
-**Assembly is one cable.** The panel has a **Grove** I²C plug and the knob has a **Qwiic** plug,
+**Assembly is one cable, or none.** Without a knob you use the touchscreen, and only power is
+needed. With one, the panel has a **Grove** I²C plug and the knob has a **Qwiic** plug,
 so the SparkFun adapter cable bridges them. Everything else is on-board or plug-in. Full guide:
 [`docs/WIRING.md`](docs/WIRING.md).
 
@@ -239,7 +261,7 @@ This is the only supported board. An earlier Elecrow WROVER-B was retired — se
 **Prerequisites:** PlatformIO Core, Python 3.12, and git. **Flashing the firmware** is verified
 on macOS and Linux; Windows is untested. **The scanner** (`tools/obd_scan`) runs on all three —
 its full test suite is a required CI job on `windows-latest`. The first install is over USB;
-everything after that is done from your phone and the knob.
+everything after that is done from your phone and the gauge.
 
 **1. Flash the firmware (once, over USB).** Connect the CrowPanel with a **data** USB-C cable
 and, from a clone of this repo:
@@ -254,7 +276,7 @@ it with `--upload-port`.
 **2. Power it in the vehicle.** Plug into a switched USB port. The dash boots to a connecting
 screen.
 
-**3. Provision WiFi and location (from your phone).** Long-press the knob → **WiFi setup**. The
+**3. Provision WiFi and location (from your phone).** Long-press the knob (or press and hold the screen) → **WiFi setup**. The
 dash raises a per-device network **`OBD-XXXX`** with a random password shown on screen; join it
 and a setup page opens at `http://192.168.4.1`. Add your WiFi (needed for updates) and your
 location (enables automatic day/night). Tap **Done** and the dash reboots.

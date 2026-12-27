@@ -31,9 +31,10 @@ The retired WROVER board was a classic ESP32 with Bluetooth Classic SPP, which i
 classic-BT transport existed at all; it went when that board did. **Buy a BLE adapter** — see
 [`ADAPTERS.md`](ADAPTERS.md).
 
-## Input: rotary encoder (three approaches tried)
+## Input: rotary encoder, or touch
 
-Navigation went through three input methods before settling on a rotary encoder.
+Navigation went through three input methods before settling on a rotary encoder. In 2026-12 the
+third one came back as the alternative for a build with no knob.
 
 **1. Resistive touch** — the original all-in-one board's touchscreen. Two problems: the TN
 panel it sat on was hard to read in daylight, and the touch itself was unreliable in a
@@ -46,9 +47,12 @@ an expander module, and the hookup wiring behind the panel.
 
 **3. Capacitive touch** — the CrowPanel Advance has a capacitive touch controller. Better
 than resistive, but it shares touch's core drawbacks for this use: you have to look at the
-screen to aim, and fingerprints/glare fight the daylight-readability goal. Left unused.
+screen to aim, and fingerprints/glare fight the daylight-readability goal. **Used when no knob is
+connected**, for a cheaper and smaller build. On the bench the panel gave no false touches in 10
+minutes, and swipes and holds read cleanly. It has **not** been tried in heat, in direct sun, with
+gloves or on a moving vehicle.
 
-**4. Rotary encoder — chosen.** An **Arduino Modulino Knob** (Bourns PEC11J, 30 detents +
+**4. Rotary encoder — recommended.** An **Arduino Modulino Knob** (Bourns PEC11J, 30 detents +
 push), on the I²C bus. It won because:
 
 - **Blind-operable.** You feel detents without looking — turn to move, press to select —
@@ -61,6 +65,9 @@ push), on the I²C bus. It won because:
   controller, different address) — a single cable, no expander, no soldering.
 
 See [`WIRING.md`](WIRING.md) for the one cable it needs.
+
+The gauge decides at start-up: a knob if it finds one, otherwise touch, never both. After adding or
+removing a knob, restart the gauge. The published case has an opening for the knob.
 
 ## OBD adapter
 

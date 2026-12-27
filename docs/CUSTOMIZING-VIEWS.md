@@ -27,7 +27,7 @@ static const char* const PAGE_NAMES[] = { "TOWING","POWER","REGENERATION","RANGE
 - **Each row is one page** of exactly four *cells* — a cell may be empty, so a page can show
   fewer than four tiles.
 - **`_` is an empty cell** (the MISCELLANEOUS page above has three tiles).
-- **Order = display order.** The knob scrolls tiles in reading order and wraps around, so
+- **Order = display order.** The knob (or a swipe in focus view) goes through tiles in reading order and wraps around, so
   the last page is one detent back from the first.
 - **`PAGE_NAMES` runs parallel to `PAGES`** — one name per page, shown in the header.
   There must be exactly one name per page (a `static_assert` enforces it). Names are drawn

@@ -146,10 +146,29 @@ confident `0.0 gal` ("tank full") at any real fuel level. See
 
 ## Focus view
 
-Press a tile to zoom into it. Focus view shows a rolling trend graph for that stat, with each
+Press the knob, or tap a tile, to zoom into it. Focus view shows a rolling trend graph for that stat, with each
 sample coloured by the alarm zone it was in when it was recorded.
 
 The trend window is **5 minutes**: a 300-sample ring at 1 Hz (`HISTORY_LEN` in `src/history.h`).
+
+## Touch
+
+Used only when no knob is found at start-up.
+
+| Screen | Gesture | Does |
+| :--- | :--- | :--- |
+| Pages | Swipe left / right | Next / previous page. With a GPS, Cameras comes after the last one |
+| Pages | Tap a tile | Focus view |
+| Focus view | Swipe left / right | Next / previous tile |
+| Focus view | Tap | Back to the page |
+| Pages, focus view, Cameras | Press and hold | Settings |
+| Any | Tap while an alarm shows | Dismisses the alarm, and nothing else |
+
+In the settings, tap a row to use it, and swipe or use the arrows for more rows. Reset trip and Forget
+adapter ask first. **Pick vehicle** only marks a row until you tap **Select + restart**.
+
+Only what you can see can be pressed. While "Connecting to OBD..." covers the gauges, press and hold
+still opens the settings.
 
 ## Theming
 

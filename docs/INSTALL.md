@@ -5,7 +5,7 @@ The [README](../README.md) has the six-step short version — this page has the 
 the troubleshooting.
 
 The first install is over USB from a computer; everything after that is done from your phone
-and the knob.
+and the knob or the touchscreen.
 
 ## 1. Prerequisites
 
@@ -97,8 +97,8 @@ update fails that way, see
 
 ## 4. Provision over WiFi
 
-From your phone: long-press the knob to open **WiFi setup**. (That same long-press is the
-settings menu for everything else — units, brightness, night mode, date/time, adapter,
+Long-press the knob to open the settings, then choose **WiFi setup**. With no knob, press and hold the
+screen. The rest is done from your phone. (The same settings menu has everything else — units, brightness, night mode, date/time, adapter,
 logging.)
 
 The dash raises a per-device WiFi network named **`OBD-XXXX`**, where `XXXX` is 4 hex digits
@@ -116,8 +116,8 @@ On the setup page:
 - **Set your location** — see below. Not needed with the optional [GPS](GPS.md).
 
 The portal stays open for **5 minutes** from when it starts; if nothing is saved before then
-it closes and the dash reboots on its own. There's no penalty for that — long-press the knob
-again to reopen it.
+it closes and the dash reboots on its own. There's no penalty for that: open **WiFi setup**
+again. While it is open the gauge ignores the knob and the screen; use **Done** on the page.
 
 ### Location
 
@@ -210,7 +210,7 @@ Gauges appear once the adapter links. From here, updates are over-the-air — se
 - If the captive-portal popup doesn't appear, open a browser and go to `http://192.168.4.1`
   directly.
 - Remember the portal times out after 5 minutes; if it closed, reopen it with another
-  long-press of the knob.
+  long-press of the knob or the screen.
 
 **Adapter won't link.**
 - Check the adapter is BLE, not classic-Bluetooth or WiFi — see
