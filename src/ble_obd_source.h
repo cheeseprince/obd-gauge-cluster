@@ -62,9 +62,17 @@ class BleObdSource : public ObdSource {
   // underneath the handshake.
   //
   // One-way on purpose: unlike recoverBleStack() this does NOT re-init, because
-  // every caller restarts immediately afterwards. Safe to call only with the
-  // OBD task idled (g_suspendObd) -- nothing else may touch the stack after it.
+  // every caller restarts immediately afterwards. Safe to call only once the
+  // OBD task has CONFIRMED it is idle (main.cpp suspendObd()) -- it frees objects
+  // poll() uses, and one poll() can sit in a scan or a connect for many seconds.
   void shutdownForOta();
+
+  // Ask a running poll() to give up its scan or connect round and return soon.
+  // poll() ends its own BLE calls, on core 0. The exception is bindChars():
+  // pairing and service discovery can each block for 30 s with an adapter that does
+  // not answer. That link is dropped from here, by handle, so no object that core 0
+  // owns is touched. One-way.
+  void requestStop();
 
   // Called from the NimBLE host task when a notification arrives.
   void onNotify(const uint8_t* data, size_t len);
@@ -118,6 +126,8 @@ class BleObdSource : public ObdSource {
   // Written by setDieselTankGal() (core 1), read in poll() (core 0). 0 = unknown.
   volatile float dieselTankGal_ = 0.0f;
 
+  volatile bool stopReq_ = false;     // set by requestStop() (core 1), read in poll() (core 0)
+  volatile uint16_t setupHandle_ = BLE_HS_CONN_HANDLE_NONE;  // link in bindChars() (core 0), for requestStop()
   volatile bool forgetReq_ = false;   // set by forget() (core 1), consumed in poll() (core 0)
   volatile bool resetTripReq_ = false;  // set by resetTrip() (core 1), consumed in poll() (core 0)
 #if defined(OBD_DEV_CONSOLE)
@@ -205,6 +215,7 @@ class BleObdSource : public ObdSource {
   void begin() override {}
   void poll(uint32_t) override {}
   ObdReadings latest() const override { return cur_; }
+  void requestStop() {}
   void setDieselTankGal(float) {}    // no-op: keeps main.cpp board-agnostic
  private:
   ObdReadings cur_;
