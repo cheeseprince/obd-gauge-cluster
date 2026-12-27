@@ -4,6 +4,7 @@
 #include <lvgl.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "touch_layout.h"
@@ -11,13 +12,13 @@
 namespace {
 
 lv_obj_t* g_body = nullptr;
-TouchScreen g_s;                    // what is on the screen
+TouchScreen* g_s = nullptr;         // what is on the screen; taken only in touch mode
 
 // Day: white. Night: amber, like everything else on the gauge.
-lv_color_t fg()     { return g_s.night ? lv_color_hex(0xFF7A00) : lv_color_white(); }
-lv_color_t dim()    { return g_s.night ? lv_color_hex(0xB35400) : lv_color_hex(0xAAAAAA); }
-lv_color_t panel()  { return g_s.night ? lv_color_hex(0x1C0E00) : lv_color_hex(0x262626); }
-lv_color_t accent() { return g_s.night ? lv_color_hex(0x5A2A00) : lv_color_hex(0x0A4C8A); }
+lv_color_t fg()     { return g_s->night ? lv_color_hex(0xFF7A00) : lv_color_white(); }
+lv_color_t dim()    { return g_s->night ? lv_color_hex(0xB35400) : lv_color_hex(0xAAAAAA); }
+lv_color_t panel()  { return g_s->night ? lv_color_hex(0x1C0E00) : lv_color_hex(0x262626); }
+lv_color_t accent() { return g_s->night ? lv_color_hex(0x5A2A00) : lv_color_hex(0x0A4C8A); }
 
 enum HAlign { kLeft, kCentre, kRight };
 
@@ -56,45 +57,45 @@ void button(lv_draw_ctx_t* ctx, const TRect& r, const char* s, bool main = false
 void draw(lv_event_t* e) {
   lv_draw_ctx_t* ctx = lv_event_get_draw_ctx(e);
   const lv_font_t *mid = &lv_font_montserrat_20, *big = &lv_font_montserrat_28;
-  text(ctx, g_s.title, 14, tl::kHeadH / 2, mid, dim());
+  text(ctx, g_s->title, 14, tl::kHeadH / 2, mid, dim());
 
-  if (g_s.kind == TouchScreen::List) {
+  if (g_s->kind == TouchScreen::List) {
     button(ctx, tl::kClose, LV_SYMBOL_CLOSE);
-    for (int i = 0; i < g_s.n; i++) {
+    for (int i = 0; i < g_s->n; i++) {
       const TRect r = tl::row(i);
       const int y = r.y + r.h / 2;
-      if (g_s.rows[i].marked) box(ctx, r, accent(), 1, 6);
+      if (g_s->rows[i].marked) box(ctx, r, accent(), 1, 6);
       else box(ctx, {(int16_t)(r.x + 14), (int16_t)(r.y + r.h - 1), (int16_t)(r.w - 28), 1}, panel(), 0, 0);
-      text(ctx, g_s.rows[i].name, 20, y, mid, fg());
-      text(ctx, g_s.rows[i].val, 460, y, mid, fg(), kRight);
+      text(ctx, g_s->rows[i].name, 20, y, mid, fg());
+      text(ctx, g_s->rows[i].val, 460, y, mid, fg(), kRight);
     }
-    if (g_s.up || g_s.down) {
-      button(ctx, tl::kUp, LV_SYMBOL_UP, false, g_s.up);
-      button(ctx, tl::kDown, LV_SYMBOL_DOWN, false, g_s.down);
+    if (g_s->up || g_s->down) {
+      button(ctx, tl::kUp, LV_SYMBOL_UP, false, g_s->up);
+      button(ctx, tl::kDown, LV_SYMBOL_DOWN, false, g_s->down);
     }
-    if (g_s.select) button(ctx, tl::kSelect, "Select + restart", true);
+    if (g_s->select) button(ctx, tl::kSelect, "Select + restart", true);
     return;
   }
 
-  button(ctx, tl::kLeftBtn, g_s.left);
-  button(ctx, tl::kRightBtn, g_s.right, true);
-  if (g_s.kind == TouchScreen::Question) {
-    text(ctx, g_s.text, 240, 145, mid, fg(), kCentre);
+  button(ctx, tl::kLeftBtn, g_s->left);
+  button(ctx, tl::kRightBtn, g_s->right, true);
+  if (g_s->kind == TouchScreen::Question) {
+    text(ctx, g_s->text, 240, 145, mid, fg(), kCentre);
     return;
   }
   button(ctx, tl::kMinus, LV_SYMBOL_MINUS, false, true, big);
   button(ctx, tl::kPlus, LV_SYMBOL_PLUS, false, true, big);
-  if (g_s.kind == TouchScreen::Number) {
-    text(ctx, g_s.text, 240, 110, &lv_font_montserrat_48, fg(), kCentre);
+  if (g_s->kind == TouchScreen::Number) {
+    text(ctx, g_s->text, 240, 110, &lv_font_montserrat_48, fg(), kCentre);
     return;
   }
   static const char* const kNames[5] = {"Year", "Month", "Day", "Hour", "Minute"};
   for (int i = 0; i < 5; i++) {
     const TRect& r = tl::kClockField[i];
     char v[8];
-    snprintf(v, sizeof v, i ? "%02u" : "%04u", (unsigned)g_s.clock[i]);
+    snprintf(v, sizeof v, i ? "%02u" : "%04u", (unsigned)g_s->clock[i]);
     text(ctx, kNames[i], r.x + r.w / 2, r.y - 12, &lv_font_montserrat_14, dim(), kCentre);
-    box(ctx, r, i == g_s.field ? accent() : panel(), 2, 8);
+    box(ctx, r, i == g_s->field ? accent() : panel(), 2, 8);
     text(ctx, v, r.x + r.w / 2, r.y + r.h / 2, big, fg(), kCentre);
   }
 }
@@ -104,6 +105,8 @@ void draw(lv_event_t* e) {
 namespace touchui {
 
 void build() {
+  g_s = static_cast<TouchScreen*>(calloc(1, sizeof(TouchScreen)));
+  if (!g_s) return;
   g_body = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(g_body);
   lv_obj_set_size(g_body, 480, 320);
@@ -116,17 +119,17 @@ void build() {
 
 void show(const TouchScreen& s) {
   if (!g_body) return;                                    // knob: never built
-  if (memcmp(&s, &g_s, sizeof s) == 0) return;            // callers start from a zeroed screen
-  memcpy(&g_s, &s, sizeof s);
+  if (memcmp(&s, g_s, sizeof s) == 0) return;            // callers start from a zeroed screen
+  memcpy(g_s, &s, sizeof s);
   if (s.kind == TouchScreen::Hidden) { lv_obj_add_flag(g_body, LV_OBJ_FLAG_HIDDEN); return; }
   lv_obj_clear_flag(g_body, LV_OBJ_FLAG_HIDDEN);
   lv_obj_invalidate(g_body);
 }
 
 void hide() {
-  static TouchScreen none;
-  memset(&none, 0, sizeof none);
-  show(none);
+  if (!g_body) return;
+  g_s->kind = TouchScreen::Hidden;
+  lv_obj_add_flag(g_body, LV_OBJ_FLAG_HIDDEN);
 }
 
 }  // namespace touchui

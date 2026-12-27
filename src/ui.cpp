@@ -1,6 +1,7 @@
 #include <lvgl.h>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include "ui.h"
 #include "board_caps.h"
@@ -762,20 +763,27 @@ void showTankPick(const TankPickState& t, Theme th) {
 
 void hideTankPick() { lv_obj_add_flag(tankPickLabel, LV_OBJ_FLAG_HIDDEN); }
 
+struct TouchWork { TouchScreen screen; MenuText menu; };
+static TouchWork* g_touchWork = nullptr;
+
 void setTouchMode() {
+  // Working space for showTouch(): taken here, so that a gauge with a knob pays nothing.
+  g_touchWork = static_cast<TouchWork*>(calloc(1, sizeof(TouchWork)));
+  if (!g_touchWork) return;
   g_touch = true;
   touchui::build();
 }
 
 // A zeroed screen, padding included: touchui::show() compares whole structs.
 static TouchScreen& blankScreen(Theme th) {
-  static TouchScreen x;
+  TouchScreen& x = g_touchWork->screen;
   memset(&x, 0, sizeof x);
   x.night = th == Theme::Night;
   return x;
 }
 
 void showTouch(const NavState& n, const Settings& s, Theme th, const char* cameraDate) {
+  if (!g_touch) return;
   TouchScreen& x = blankScreen(th);
   auto row = [&](const char* name, const char* val, bool marked) {
     TouchScreen::Row& r = x.rows[x.n++];
@@ -801,7 +809,7 @@ void showTouch(const NavState& n, const Settings& s, Theme th, const char* camer
       char clk[24];
       if (n.rtcNow.y >= 2000) formatDateTime(n.rtcNow, clk, sizeof clk); else snprintf(clk, sizeof clk, "--:--");
       snprintf(x.title, sizeof x.title, "SETTINGS    %s", clk);
-      static MenuText t;                     // 500 B: off the loop task's stack
+      MenuText& t = g_touchWork->menu;
       menuText(t, n.menu, s);
       for (int i = 0; i < tl::kRows; i++) {
         const MenuItem it = menuVisibleAt(n.menuTop + i);
