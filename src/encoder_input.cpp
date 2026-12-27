@@ -82,10 +82,10 @@ static void onMenuAction(NavState& s, MenuAction a) {
   else if (a == MenuAction::OpenCameras)   s.view = View::Cameras;
   // ForgetAdapter/ResetTrip must ALSO close the menu, same as CloseMenu:
   // their feedback lives OUTSIDE the menu overlay (the status overlay for
-  // Forget; the gauges for Reset trip), and statusLabel/menuLabel are both
+  // Forget; the gauges for Reset trip), and the status and settings screens are both
   // full-screen LV_OPA_COVER children of lv_layer_top() with the menu built
   // after (and therefore drawn on top of) the status overlay — see ui.cpp
-  // buildStatus()/buildMenu(). Leaving the menu open paints the ack
+  // begin(). Leaving the menu open paints the ack
   // underneath it, invisibly.
   else if (a == MenuAction::ForgetAdapter || a == MenuAction::ResetTrip) {
     g_menuAction = a;        // applied by loop()

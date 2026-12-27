@@ -1,18 +1,21 @@
-// touch_ui.cpp — see touch_ui.h.
-#include "touch_ui.h"
+// settings_ui.cpp — see settings_ui.h.
+#include "settings_ui.h"
 
 #include <lvgl.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#ifdef ARDUINO
+#include <esp_heap_caps.h>
+#endif
 
 #include "touch_layout.h"
 
 namespace {
 
 lv_obj_t* g_body = nullptr;
-TouchScreen* g_s = nullptr;         // what is on the screen; taken only in touch mode
+SettingsScreen* g_s = nullptr;         // what is on the screen
 
 // Day: white. Night: amber, like everything else on the gauge.
 lv_color_t fg()     { return g_s->night ? lv_color_hex(0xFF7A00) : lv_color_white(); }
@@ -59,34 +62,53 @@ void draw(lv_event_t* e) {
   const lv_font_t *mid = &lv_font_montserrat_20, *big = &lv_font_montserrat_28;
   text(ctx, g_s->title, 14, tl::kHeadH / 2, mid, dim());
 
-  if (g_s->kind == TouchScreen::List) {
-    button(ctx, tl::kClose, LV_SYMBOL_CLOSE);
+  const lv_font_t* small = &lv_font_montserrat_14;
+  const bool knob = g_s->knob;
+
+  if (g_s->kind == SettingsScreen::List) {
+    const int shown = knob ? SettingsScreen::kMaxRows : tl::kRows;
+    const bool scrolls = g_s->total > shown;
+    if (knob) text(ctx, g_s->hint, 460, tl::kHeadH / 2, small, dim(), kRight);
+    else      button(ctx, tl::kClose, LV_SYMBOL_CLOSE);
     for (int i = 0; i < g_s->n; i++) {
       const TRect r = tl::row(i);
       const int y = r.y + r.h / 2;
-      if (g_s->rows[i].marked) box(ctx, r, accent(), 1, 6);
+      // The knob's highlight stops short of the scroll bar.
+      if (g_s->rows[i].marked) box(ctx, {r.x, r.y, (int16_t)(r.w - (knob ? 10 : 0)), r.h}, accent(), 1, 6);
       else box(ctx, {(int16_t)(r.x + 14), (int16_t)(r.y + r.h - 1), (int16_t)(r.w - 28), 1}, panel(), 0, 0);
       text(ctx, g_s->rows[i].name, 20, y, mid, fg());
       text(ctx, g_s->rows[i].val, 460, y, mid, fg(), kRight);
     }
-    if (g_s->up || g_s->down) {
-      button(ctx, tl::kUp, LV_SYMBOL_UP, false, g_s->up);
-      button(ctx, tl::kDown, LV_SYMBOL_DOWN, false, g_s->down);
+    if (knob && scrolls) {                                  // where in the list we are
+      const int h = 320 - tl::kHeadH, bar = h * shown / g_s->total;
+      box(ctx, {474, tl::kHeadH, 4, (int16_t)h}, panel(), 0, 2);
+      box(ctx, {474, (int16_t)(tl::kHeadH + h * g_s->top / g_s->total), 4, (int16_t)bar}, dim(), 0, 2);
+    }
+    if (!knob && scrolls) {
+      button(ctx, tl::kUp, LV_SYMBOL_UP, false, g_s->top > 0);
+      button(ctx, tl::kDown, LV_SYMBOL_DOWN, false, g_s->top + shown < g_s->total);
     }
     if (g_s->select) button(ctx, tl::kSelect, "Select + restart", true);
     return;
   }
 
-  button(ctx, tl::kLeftBtn, g_s->left);
-  button(ctx, tl::kRightBtn, g_s->right, true);
-  if (g_s->kind == TouchScreen::Question) {
-    text(ctx, g_s->text, 240, 145, mid, fg(), kCentre);
+  if (g_s->kind == SettingsScreen::Question) {
+    button(ctx, tl::kLeftBtn, g_s->left, !g_s->pickRight);
+    button(ctx, tl::kRightBtn, g_s->right, g_s->pickRight);
+    text(ctx, g_s->text, 240, 135, mid, fg(), kCentre);
+    text(ctx, g_s->hint, 240, 232, small, dim(), kCentre);
     return;
   }
-  button(ctx, tl::kMinus, LV_SYMBOL_MINUS, false, true, big);
-  button(ctx, tl::kPlus, LV_SYMBOL_PLUS, false, true, big);
-  if (g_s->kind == TouchScreen::Number) {
-    text(ctx, g_s->text, 240, 110, &lv_font_montserrat_48, fg(), kCentre);
+  if (knob) {
+    text(ctx, g_s->hint, 240, 230, small, dim(), kCentre);
+  } else {
+    button(ctx, tl::kLeftBtn, g_s->left);
+    button(ctx, tl::kRightBtn, g_s->right, true);
+    button(ctx, tl::kMinus, LV_SYMBOL_MINUS, false, true, big);
+    button(ctx, tl::kPlus, LV_SYMBOL_PLUS, false, true, big);
+  }
+  if (g_s->kind == SettingsScreen::Number) {
+    text(ctx, g_s->text, 240, knob ? 150 : 110, &lv_font_montserrat_48, fg(), kCentre);
     return;
   }
   static const char* const kNames[5] = {"Year", "Month", "Day", "Hour", "Minute"};
@@ -102,10 +124,18 @@ void draw(lv_event_t* e) {
 
 }  // namespace
 
-namespace touchui {
+namespace settingsui {
+
+void* work(size_t n) {
+#ifdef ARDUINO
+  return heap_caps_calloc(1, n, MALLOC_CAP_SPIRAM);
+#else
+  return calloc(1, n);
+#endif
+}
 
 void build() {
-  g_s = static_cast<TouchScreen*>(calloc(1, sizeof(TouchScreen)));
+  g_s = static_cast<SettingsScreen*>(work(sizeof(SettingsScreen)));
   if (!g_s) return;
   g_body = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(g_body);
@@ -117,19 +147,19 @@ void build() {
   lv_obj_add_event_cb(g_body, draw, LV_EVENT_DRAW_MAIN, nullptr);
 }
 
-void show(const TouchScreen& s) {
-  if (!g_body) return;                                    // knob: never built
+void show(const SettingsScreen& s) {
+  if (!g_body) return;                                    // no memory at start-up
   if (memcmp(&s, g_s, sizeof s) == 0) return;            // callers start from a zeroed screen
   memcpy(g_s, &s, sizeof s);
-  if (s.kind == TouchScreen::Hidden) { lv_obj_add_flag(g_body, LV_OBJ_FLAG_HIDDEN); return; }
+  if (s.kind == SettingsScreen::Hidden) { lv_obj_add_flag(g_body, LV_OBJ_FLAG_HIDDEN); return; }
   lv_obj_clear_flag(g_body, LV_OBJ_FLAG_HIDDEN);
   lv_obj_invalidate(g_body);
 }
 
 void hide() {
   if (!g_body) return;
-  g_s->kind = TouchScreen::Hidden;
+  g_s->kind = SettingsScreen::Hidden;
   lv_obj_add_flag(g_body, LV_OBJ_FLAG_HIDDEN);
 }
 
-}  // namespace touchui
+}  // namespace settingsui

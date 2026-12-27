@@ -381,15 +381,6 @@ static void applyNightCycle(const char* suffix) {
   Serial.printf("[THEME] mode=%s%s\n", nightModeLabel(settings), suffix);
 }
 
-// Shown on the status card while View::AskUpdate is open.
-static void showAskUpdate() {
-  char date[12], v[192];
-  gpsApp::cameraDate(date, sizeof date);
-  snprintf(v, sizeof v, "Update the camera list?\n\nYours is from %s.\nNeeds WiFi. OBD stops for\na few minutes.\n\n"
-           "press: update   turn: not now", date);
-  ui::showStatus(v, theme);
-}
-
 void loop() {
   uint32_t now = millis();
 
@@ -583,7 +574,7 @@ void loop() {
       // in a restart — the cleanest way back to a normal radio/OBD state
       // (the knob's WiFi must rejoin the adapter's AP from scratch anyway).
       confirmRunningImage();               // they end in a restart, maybe within 20 s of boot
-      ui::hideMenu();
+      ui::hideSettings();
       buttonInput::setCard(true);          // for good: the screen is ours until the restart
       auto pump = [](const char* msg) { ui::showStatus(msg, theme); display::tick(); };
       if (!suspendObd(pump)) {             // never free the BLE stack while it is in use
@@ -661,7 +652,7 @@ void loop() {
       }
       snprintf(v, sizeof v, "VERSION\n\nbuild %s\n%s\nenv %s\nOTA: obd-gauge-cluster\n\n%s",
                FW_DATE, FW_VERSION, OTA_ENV, stk);
-      ui::hideMenu();
+      ui::hideSettings();
       buttonInput::setCard(true);          // until the next frame is drawn
       // Not longer: alarms are not checked while it shows. By touch, a tap closes it.
       uint32_t t0 = millis();
@@ -867,27 +858,10 @@ void loop() {
     }
 
 #if HAS_KNOB_MENU
-    // Settings / time-set / picker overlays (top layer; independent of link
-    // state). Hide-every-other-one-then-show, rather than each branch naming
-    // the overlays it must hide: that pattern needs N-1 correct calls in every
-    // one of N branches, and adding a fourth overlay made it four chances per
-    // branch to leave a stale full-screen label covering the gauges.
-    if (buttonInput::touchMode()) {
-      char date[12];
-      gpsApp::cameraDate(date, sizeof date);
-      ui::showTouch(snap, settings, theme, date);
-    } else {
-      if (snap.view != View::Menu)        ui::hideMenu();
-      if (snap.view != View::TimeSet)     ui::hideTimeSet();
-      if (snap.view != View::VehiclePick) ui::hideVehiclePick();
-      if (snap.view != View::TankPick)    ui::hideTankPick();
-
-      if      (snap.view == View::Menu)    ui::showMenu(snap.menu, settings, theme, snap.rtcNow);
-      else if (snap.view == View::TimeSet) ui::showTimeSet(snap.editDt, snap.editField, theme);
-      else if (snap.view == View::VehiclePick)
-        ui::showVehiclePick(snap.vehSel, settings.vehicleAuto, theme);
-      else if (snap.view == View::TankPick) ui::showTankPick(snap.tank, theme);
-    }
+    // Settings screens (top layer; independent of link state).
+    char date[12];
+    gpsApp::cameraDate(date, sizeof date);
+    ui::showSettings(snap, settings, theme, date);
 #endif
 
     // Choose screen by OBD link state.
@@ -917,12 +891,11 @@ void loop() {
       if (!linkSeen) { linkSeen = true; linkUpSince = now; }
       ui::suppressAlarms(now - linkUpSince < 10000);
       ui::render(gauges, snap, theme, history, settings.metric);
-      if (snap.view == View::AskUpdate && !ui::alarmShown()) showAskUpdate();   // an alarm replaces the card
-      else ui::showStatus(nullptr);
+      ui::showStatus(nullptr);
     } else if (snap.view == View::AskUpdate) {
       ui::suppressAlarms(true);                             // link down: a press answers the question
       ui::render(gauges, snap, theme, history, settings.metric);
-      showAskUpdate();
+      ui::hideStatusUnlinked();                             // the question is a settings screen
     } else if (snap.view == View::GpsStatus || snap.view == View::Cameras) {
       // These pages do not need the OBD link. Alarms stay off: with the link down
       // the values are old, and one that was up when it dropped must not return.

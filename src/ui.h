@@ -16,19 +16,13 @@ bool anyAlarm(const GaugeSet& gs);                       // true if any threshol
 // Full-screen status overlay (OBD connecting / scanning / OTA). nullptr = hide,
 // show gauges. Theme-aware: night renders amber.
 void showStatus(const char* msg, Theme t = Theme::Day);
-void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& now);   // settings overlay (clock in header)
-void hideMenu();
-void showTimeSet(const DateTime& dt, uint8_t field, Theme t);   // date/time editor overlay
-void hideTimeSet();
-void showVehiclePick(uint8_t sel, bool autoOn, Theme t);   // vehicle-profile picker overlay (Pick Vehicle); row 0 = Auto-detect
-void hideVehiclePick();
-void showTankPick(const TankPickState& t, Theme th);   // fuel-tank capacity picker overlay (Fuel tank)
-void hideTankPick();
-// No knob: call once, after buttonInput::begin(). Settings screens become touch
-// screens, and the box that marks the knob's position is not drawn.
+// Draws whichever settings screen `n` is on (settings, clock, vehicle, tank, the update
+// question), or none. Once per frame; it redraws only when something changed.
+void showSettings(const NavState& n, const Settings& s, Theme th, const char* cameraDate);
+void hideSettings();                   // before a card or a WiFi flow takes the screen
+// No knob: call once, after buttonInput::begin(). The settings get touch buttons, and the
+// box that marks the knob's position on the gauges is not drawn.
 void setTouchMode();
-// Draws whichever settings screen `n` is on, or none. Replaces the show/hide calls above.
-void showTouch(const NavState& n, const Settings& s, Theme th, const char* cameraDate);
 // Boot identity splash. rtcValid gates the clock line: valid -> date/time,
 // invalid on an RTC board -> "--:--" (hints at a dead coin cell), invalid on a
 // no-RTC board (knob) -> no clock line at all.

@@ -210,19 +210,34 @@ int main() {
   // Settings menu (long-press overlay). Dash capabilities: RTC + SD log + OTA,
   // so every row is visible — this is the truck's real menu shape.
   menuSetCaps(/*hasRtc=*/true, /*hasSdLog=*/true, /*hasOta=*/true);
-  MenuState menu{};
   Settings  settings{};
-  ui::showMenu(menu, settings, Theme::Day, nav.rtcNow);
-  lv_refr_now(nullptr);
-  dumpPpm("menu_day.ppm");
-  // Second frame with the cursor moved down, so the highlight and the rows
-  // below the fold are both exercised (a top-row-only cursor hid the quad
-  // overflow bug once).
-  menuMove(menu, +4);
-  ui::showMenu(menu, settings, Theme::Day, nav.rtcNow);
-  lv_refr_now(nullptr);
-  dumpPpm("menu_day_row4.ppm");
-  ui::hideMenu();
+  {  // Every settings screen with the knob. The same ones by touch are at the end.
+    NavState n;
+    n.rtcNow = DateTime{2026, 12, 17, 9, 44, 0};
+    n.editDt = n.rtcNow; n.editField = 3; n.vehSel = 2; n.tank.sel = 1;
+    auto shot = [&](const char* name) {
+      for (Theme t : {Theme::Day, Theme::Night}) {
+        char f[48];
+        snprintf(f, sizeof f, "%s_%s.ppm", name, t == Theme::Day ? "day" : "night");
+        ui::showSettings(n, settings, t, "2026-11-20");
+        lv_refr_now(nullptr);
+        dumpPpm(f);
+      }
+    };
+    n.view = View::Menu;        shot("menu");
+    // The cursor in the middle and on the last row: the list must scroll with it.
+    menuMove(n.menu, +1); for (int k = 0; k < 6; k++) menuMove(n.menu, +1);
+    shot("menu_mid");
+    n.menu.sel = (uint8_t)MenuItem::Close; shot("menu_end");
+    n.menu.armed = MenuItem::ForgetAdapter; shot("knob_confirm");
+    n.menu.armed = MenuItem::COUNT;
+    n.view = View::TimeSet;     shot("knob_clock");
+    n.view = View::VehiclePick; shot("knob_vehicle");
+    n.view = View::TankPick;    shot("knob_tank");
+    n.tank.editing = true;      shot("knob_tank_custom");
+    n.view = View::AskUpdate;   shot("knob_ask");
+    ui::hideSettings();
+  }
 
   // Forget-adapter confirmation overlay.
   ui::showStatus("Adapter forgotten.\nScanning for a new one...", Theme::Day);
@@ -302,11 +317,6 @@ int main() {
       mapSnap(0, Theme::Day, "cameras_map_none.ppm");
       ui::setGps(&v);
     }
-    // Text as in main.cpp showAskUpdate(): does it fit the status card?
-    ui::showStatus("Update the camera list?\n\nYours is from 2026-11-20.\nNeeds WiFi. OBD stops for\na few minutes.\n\n"
-                   "press: update   turn: not now", Theme::Day);
-    lv_refr_now(nullptr); dumpPpm("ask_update.ppm");
-    ui::showStatus(nullptr, Theme::Day);
     nav.view = View::Quad;
   }
 
@@ -317,6 +327,7 @@ int main() {
 
   // --- Touch screens, for a gauge with no knob. LAST: touch mode can not be left again.
   {
+    ui::hideSplash();
     ui::setTouchMode();
     menuSetGps(true);
     NavState n;
@@ -327,7 +338,7 @@ int main() {
       for (Theme t : {Theme::Day, Theme::Night}) {
         char f[48];
         snprintf(f, sizeof f, "touch_%s_%s.ppm", name, t == Theme::Day ? "day" : "night");
-        ui::showTouch(n, settings, t, "2026-11-20");
+        ui::showSettings(n, settings, t, "2026-11-20");
         lv_refr_now(nullptr);
         dumpPpm(f);
       }
@@ -349,7 +360,7 @@ int main() {
     bool have = false;
     for (View v : {View::Quad, View::Menu, View::TimeSet, View::VehiclePick, View::TankPick, View::AskUpdate}) {
       n.view = v;
-      ui::showTouch(n, settings, Theme::Day, "2026-11-20");
+      ui::showSettings(n, settings, Theme::Day, "2026-11-20");
       for (int k = 0; k < 1500; k++) ui::render(hot, n, Theme::Day, hist, false);
       lv_obj_invalidate(lv_layer_top());
       lv_refr_now(nullptr);
@@ -360,7 +371,7 @@ int main() {
     // The OBD link drops while it shows: main.cpp then draws the status card and does not
     // call render(). The old alarm must go, or the gauge can not be used until a restart.
     n.view = View::Quad;
-    for (int k = 0; k < 5; k++) { ui::showTouch(n, settings, Theme::Day, "2026-11-20"); ui::showStatus("Connecting to OBD...", Theme::Day); }
+    for (int k = 0; k < 5; k++) { ui::showSettings(n, settings, Theme::Day, "2026-11-20"); ui::showStatus("Connecting to OBD...", Theme::Day); }
     lv_refr_now(nullptr);
     if (ui::alarmShown() || !memcmp(want, fb, sizeof want)) { printf("OLD ALARM STUCK after the link dropped\n"); return 1; }
   }
