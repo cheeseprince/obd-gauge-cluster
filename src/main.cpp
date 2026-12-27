@@ -130,6 +130,7 @@ static volatile uint32_t g_obdHeartbeat = 0;
 // The core-0 OBD task idles (but keeps its heartbeat alive) so nothing else
 // touches the radio; both flows end in ESP.restart(), so there is no resume path.
 static volatile bool g_suspendObd = false;
+static volatile bool g_obdIdle = false;   // the task's answer: it has left poll() and will not return to it
 
 // Kick from long synchronous core-0 diagnostics (the 'x' scan / 'g' probe run
 // hundreds of probes inside ONE poll(); see wdt_kick.h) so a slow-but-healthy
@@ -139,7 +140,7 @@ void obdWatchdogKick() { g_obdHeartbeat = millis(); }
 static void obdTaskCore0(void* /*arg*/) {
   for (;;) {
     g_obdHeartbeat = millis();
-    if (g_suspendObd) { vTaskDelay(pdMS_TO_TICKS(100)); continue; }   // OTA owns WiFi
+    if (g_suspendObd) { g_obdIdle = true; vTaskDelay(pdMS_TO_TICKS(100)); continue; }   // OTA owns WiFi
     g_obd.poll(millis());   // drives BT connect + ELM queries (may block while connecting)
 #if HAS_SD_LOG
     // CSV logging (core 0). Wall-clock from the input task's cached RTC, under navMux.
@@ -150,6 +151,23 @@ static void obdTaskCore0(void* /*arg*/) {
 #endif
     vTaskDelay(pdMS_TO_TICKS(3));
   }
+}
+
+// Stop OBD for good and wait until the task has really stopped (core 1). A fixed
+// 150 ms wait used to stand here, but a poll() that is searching for the adapter
+// takes seconds: freeing the BLE stack under it crashed the board. False = it did
+// not stop in time, and the caller must not touch BLE.
+static bool suspendObd(void (*pump)(const char*)) {
+  g_suspendObd = true;
+#if defined(BLE_OBD) && !defined(MOCK_OBD)
+  g_obd.requestStop();
+#endif
+  // Normally well under a second; a connect in progress can take 4 s. The limit is
+  // for a call that never returns.
+  const uint32_t t0 = millis();
+  while (!g_obdIdle && millis() - t0 < 20000) { pump("Stopping OBD..."); delay(20); }
+  Serial.printf("[OBD] %s after %u ms\n", g_obdIdle ? "stopped" : "NOT stopped", (unsigned)(millis() - t0));
+  return g_obdIdle;
 }
 
 // Handles for the stack instrumentation. loopTaskHandle is a real global in the
@@ -546,8 +564,13 @@ void loop() {
       // in a restart — the cleanest way back to a normal radio/OBD state
       // (the knob's WiFi must rejoin the adapter's AP from scratch anyway).
       confirmRunningImage();               // they end in a restart, maybe within 20 s of boot
-      g_suspendObd = true;
-      delay(150);                          // let an in-flight poll() finish
+      ui::hideMenu();
+      auto pump = [](const char* msg) { ui::showStatus(msg, theme); display::tick(); };
+      if (!suspendObd(pump)) {             // never free the BLE stack while it is in use
+        pump("OBD is busy\nRestarting. Please try again");
+        delay(3000);
+        ESP.restart();
+      }
 #if defined(BLE_OBD) && !defined(MOCK_OBD)
       // Suspending the OBD task stops POLLING, not the BLE stack: NimBLE stays
       // initialised and keeps scanning/connecting underneath the TLS handshake,
@@ -556,8 +579,6 @@ void loop() {
       // ESP.restart(), which brings BLE back clean.
       g_obd.shutdownForOta();
 #endif
-      ui::hideMenu();
-      auto pump = [](const char* msg) { ui::showStatus(msg, theme); display::tick(); };
       if (menuAct == MenuAction::OpenWifiSetup) {
         otaPortalRun(pump);
       } else {

@@ -211,7 +211,7 @@ void BleObdSource::poll(uint32_t nowMs) {
       vinRead_ = true;
       q_.curHeader = -1;   // VIN read left ATSH at 7E0; force re-issue for the profile header
     }
-  } else {
+  } else if (!stopReq_) {   // giving up on request is not a failure
     // Escalating recovery for "fails forever" (a wedged NimBLE stack). ~3s backoff:
     // re-init every ~24s of failure, full reboot at ~60s -- but ONLY the reboot
     // is gated on the scan signal now (see below). connFails_ counts EVERY
@@ -264,6 +264,12 @@ void BleObdSource::recoverBleStack() {
   NimBLEDevice::setSecurityAuth(true, true, true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_KEYBOARD_DISPLAY);
   NimBLEDevice::setMTU(247);   // same preference as begin()
+}
+
+void BleObdSource::requestStop() {
+  stopReq_ = true;
+  const uint16_t h = setupHandle_;
+  if (h != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(h, BLE_ERR_REM_USER_CONN_TERM);
 }
 
 // Free the NimBLE stack outright so the OTA TLS handshake has room. See the
@@ -369,6 +375,7 @@ bool BleObdSource::connectAndSetup() {
       return true;
     if (client_->isConnected()) client_->disconnect();
   }
+  if (stopReq_) return false;
 
   // Discovery: scan, then connect (strongest signal first — the adapter is
   // plugged in next to the board) and keep the one exposing the 0x18f0 profile.
@@ -388,10 +395,17 @@ bool BleObdSource::connectAndSetup() {
   scan->setActiveScan(true); scan->setInterval(100); scan->setWindow(99);
   scan->clearResults();
 #if defined(NIMBLE_CPP_VERSION_MAJOR) && NIMBLE_CPP_VERSION_MAJOR >= 2
-  NimBLEScanResults res = scan->getResults(6000, false);   // 2.x: ms, blocking, returns results
+  // Not the blocking getResults(6000): that cannot be interrupted, and a menu action
+  // that needs the radio would have to wait for the whole scan.
+  if (scan->start(6000, false)) {                          // 2.x: ms, returns at once
+    while (scan->isScanning() && !stopReq_) delay(20);
+    if (stopReq_) scan->stop();
+  }
+  NimBLEScanResults res = scan->getResults();
 #else
   NimBLEScanResults res = scan->start(6, false);           // 1.4: seconds
 #endif
+  if (stopReq_) return false;
   int n = res.getCount();
   lastScanCount_ = n;   // read by poll()'s connFails_ escalation — see ble_obd_source.h
   { char sb[32]; snprintf(sb, sizeof sb, "scan: %d dev", n); bleStep(sb); }
@@ -488,6 +502,7 @@ bool BleObdSource::connectAndSetup() {
                     // entries), counting skips against the cap left as few as 4
                     // slots for devices never tried before.
   for (int k = 0; k < m; k++) {
+    if (stopReq_) return false;
     if (tried >= 12) break;             // cap on tries, not candidates examined
     obdWatchdogKick();
     if ((int32_t)(millis() - roundDeadline) >= 0) {
@@ -537,6 +552,14 @@ bool BleObdSource::connectAndSetup() {
 
 // After connect: bond, locate the ELM chars, subscribe, and run the AT init.
 bool BleObdSource::bindChars() {
+  // Publish the link for requestStop() until this returns, and do it BEFORE checking
+  // the flag: whichever runs first, either it sees the handle or this sees the flag.
+  struct Published {
+    volatile uint16_t& h;
+    ~Published() { h = BLE_HS_CONN_HANDLE_NONE; }
+  } published{setupHandle_};
+  setupHandle_ = client_->getConnHandle();
+  if (stopReq_) return false;           // the caller disconnects
   setPhase(ConnPhase::Initializing);
   bleStep("securing..");
   // secureConnection() is the single longest blocking call in the connect path —
@@ -547,6 +570,7 @@ bool BleObdSource::bindChars() {
   obdWatchdogKick();
   client_->secureConnection();          // bond if the adapter requires it
   obdWatchdogKick();
+  if (stopReq_) return false;
   bleStep("find svc");
   // Try known BLE-ELM327 GATT profiles in order so the cheapest adapter works:
   // {service, notify-char, write-char}. vLinker MS first, then generic clones
