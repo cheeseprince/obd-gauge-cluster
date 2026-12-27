@@ -104,6 +104,66 @@ int main() {
     for (int i = 0; i < 45; i++) f.step(true, 50, 60);
     check(f.holds == 1, "one hold across the clock wrap");
   }
+  // --- TouchFinger: from chip reports to one finger. Counts gestures made on the way.
+  {
+    struct Chip {
+      TouchFinger f; TouchLogic t; uint32_t now = 1000; int gestures = 0; Gesture last = Gesture::None;
+      void feed(bool ok, const TouchSample& p) {
+        if (!ok) { t.cancel(); return; }
+        const TouchEvent e = t.update(p, now);
+        if (e.g != Gesture::None) { gestures++; last = e.g; }
+      }
+      void rep(int n, int id = 0, int x = 0, int y = 0) { now += 16; TouchSample p{false, 0, 0}; feed(f.report(n, (uint8_t)id, (int16_t)x, (int16_t)y, now, p), p); }
+      void quiet(int ms) { for (int i = 0; i < ms; i += 16) { now += 16; TouchSample p{false, 0, 0}; feed(f.quiet(now, p), p); } }
+      Chip() { rep(0); }
+    };
+    Chip a;
+    for (int i = 0; i < 5; i++) a.rep(1, 3, 100, 100);
+    a.rep(0);
+    check(a.gestures == 1 && a.last == Gesture::Tap, "one finger: a tap");
+    for (int i = 0; i < 6; i++) a.rep(1, 4, 300 - i * 30, 100);
+    a.rep(0);
+    check(a.gestures == 2 && a.last == Gesture::SwipeLeft, "one finger: a swipe");
+
+    Chip b;                                   // A down, B lands, A lifts: B becomes point 1
+    b.rep(1, 0, 100, 150); b.rep(1, 0, 100, 150);
+    b.rep(2, 0, 100, 150); b.rep(2, 0, 100, 150);
+    b.rep(1, 1, 400, 150); b.rep(1, 1, 400, 150);
+    b.rep(0);
+    check(b.gestures == 0, "two fingers are never a swipe");
+    b.rep(1, 2, 50, 50); b.rep(0);
+    check(b.gestures == 1, "the next touch works");
+
+    Chip c;                                   // the same, but the report with two was missed
+    c.rep(1, 0, 100, 150); c.rep(1, 1, 400, 150); c.rep(0);
+    check(c.gestures == 0, "another finger took over: not a swipe");
+
+    Chip d;                                   // the chip goes quiet under a resting finger
+    d.rep(1, 0, 100, 100); d.quiet(200); d.rep(1, 0, 100, 100); d.rep(1, 0, 100, 100); d.rep(0);
+    check(d.gestures == 0, "quiet, then the same finger: not a tap");
+    d.rep(1, 1, 100, 100); d.rep(0);
+    check(d.gestures == 1, "the next touch works");
+    Chip e;
+    e.rep(1, 0, 100, 100); e.quiet(60); e.rep(0);
+    check(e.gestures == 1, "a short pause is still the same tap");
+  }
+
+  // --- TouchGuard: the screen changes under a finger, or just before it lands.
+  {
+    TouchGuard g;
+    uint32_t t = 5000;
+    check(!g.drop(false, 1, t) && !g.drop(true, 1, t += 500) && !g.drop(false, 1, t += 100), "same screen: fine");
+    check(!g.drop(true, 1, t += 500), "finger down");
+    check(g.drop(true, 2, t += 15) && g.drop(false, 2, t += 15), "the screen changed under it: dropped until lifted");
+    check(g.drop(true, 2, t += 100) && g.drop(false, 2, t += 100), "too soon after the change: also dropped");
+    check(!g.drop(true, 2, t += 400) && !g.drop(false, 2, t += 50), "later: fine");
+    check(!g.drop(true, 2, t += 60) && !g.drop(false, 2, t += 50), "quick taps on the same screen are fine");
+    TouchGuard w;
+    t = 0xFFFFFFFFu - 100;
+    w.drop(false, 1, t); w.drop(false, 2, t += 50);
+    check(w.drop(true, 2, t += 200) && !(w.drop(false, 2, t += 10), w.drop(true, 2, t += 300)), "across the clock wrap");
+  }
+
   printf(failures ? "\n%d FAILED\n" : "\nALL PASS\n", failures);
   return failures ? 1 : 0;
 }

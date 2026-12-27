@@ -43,9 +43,15 @@ void openSettings(NavState& s) {
 
 }  // namespace
 
-bool touchStale(View atDown, View now, bool alarmAtDown, bool alarmNow, Cover coverAtDown, Cover coverNow) {
-  return atDown != now || alarmAtDown != alarmNow || coverAtDown != coverNow;
+uint32_t touchScreen(const NavState& s, bool alarmShown, Cover cover) {
+  uint32_t k = (uint32_t)s.view;
+  k = k << 5 | (s.view == View::Menu ? (uint32_t)s.menu.armed : 0);      // MenuItem::COUNT = no question
+  k = k << 1 | (uint32_t)(s.view == View::TankPick && s.tank.editing);
+  k = k << 1 | (uint32_t)alarmShown;
+  k = k << 2 | (uint32_t)cover;
+  return k << 5 | (uint32_t)menuVisibleCount();
 }
+static_assert((int)MenuItem::COUNT < 32, "touchScreen() keeps 5 bits for a menu item");
 
 TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int vehicleRows, Cover cover) {
   TouchResult r;

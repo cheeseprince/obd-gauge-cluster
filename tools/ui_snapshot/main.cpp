@@ -321,6 +321,12 @@ int main() {
       if (!have) { memcpy(want, fb, sizeof want); have = true; dumpPpm("touch_alarm.ppm"); }
       else if (memcmp(want, fb, sizeof want)) { printf("ALARM COVERED by touch screen %d\n", (int)v); return 1; }
     }
+    // The OBD link drops while it shows: main.cpp then draws the status card and does not
+    // call render(). The old alarm must go, or the gauge can not be used until a restart.
+    n.view = View::Quad;
+    for (int k = 0; k < 5; k++) { ui::showTouch(n, settings, Theme::Day, "2026-11-20"); ui::showStatus("Connecting to OBD...", Theme::Day); }
+    lv_refr_now(nullptr);
+    if (ui::alarmShown() || !memcmp(want, fb, sizeof want)) { printf("OLD ALARM STUCK after the link dropped\n"); return 1; }
   }
 
   printf("wrote %d snapshots\n", readoutPageCount() + 13);

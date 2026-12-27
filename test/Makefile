@@ -96,7 +96,7 @@ BIN_TLAY  = test_touch_layout
 SRC_TLAY  = test_touch_layout.cpp ../src/touch_layout.cpp
 
 BIN_TNAV  = test_touch_nav
-SRC_TNAV  = test_touch_nav.cpp ../src/touch_nav.cpp ../src/touch_layout.cpp ../src/settings_menu.cpp ../src/rtc.cpp ../src/nav_model.cpp ../src/readouts.cpp ../src/vehicles/gm_sierra_lz0.cpp ../src/pid_decode.cpp ../src/gauge_model.cpp ../src/vehicle_active.cpp
+SRC_TNAV  = test_touch_nav.cpp ../src/touch_nav.cpp ../src/touch_logic.cpp ../src/touch_layout.cpp ../src/settings_menu.cpp ../src/rtc.cpp ../src/nav_model.cpp ../src/readouts.cpp ../src/vehicles/gm_sierra_lz0.cpp ../src/pid_decode.cpp ../src/gauge_model.cpp ../src/vehicle_active.cpp
 
 BIN_RING  = test_byte_ring
 SRC_RING  = test_byte_ring.cpp ../src/byte_ring.cpp

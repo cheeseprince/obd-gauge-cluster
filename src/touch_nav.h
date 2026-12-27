@@ -28,7 +28,7 @@ struct TouchResult {
 TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int vehicleRows,
                        Cover cover = Cover::None);
 
-// Must the finger that is down be ignored? Yes once the screen under it is no longer
-// the one it was aimed at: the view changed, or an alarm or a card came up or went away.
-bool touchStale(View atDown, View now, bool alarmAtDown, bool alarmNow,
-                Cover coverAtDown = Cover::None, Cover coverNow = Cover::None);
+// A number for "what can be pressed right now", for TouchGuard: it changes with the view,
+// a question or editor on it, an alarm, a card, and the number of settings rows (a GPS
+// that is found adds three, which moves the ones below).
+uint32_t touchScreen(const NavState& s, bool alarmShown, Cover cover);

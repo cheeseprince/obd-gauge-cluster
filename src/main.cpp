@@ -659,10 +659,9 @@ void loop() {
                FW_DATE, FW_VERSION, OTA_ENV, stk);
       ui::hideMenu();
       buttonInput::setCard(true);          // until the next frame is drawn
-      // By touch a tap closes it, so it can stay long enough to read.
-      const uint32_t holdMs = buttonInput::touchMode() ? 20000 : 4000;
+      // Not longer: alarms are not checked while it shows. By touch, a tap closes it.
       uint32_t t0 = millis();
-      while ((int32_t)(millis() - (t0 + holdMs)) < 0 && !buttonInput::consumeCardTap()) {
+      while ((int32_t)(millis() - (t0 + 4000)) < 0 && !buttonInput::consumeCardTap()) {
         ui::showStatus(v, theme);
         display::tick();
         delay(30);

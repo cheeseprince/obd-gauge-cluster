@@ -39,3 +39,39 @@ TouchEvent TouchLogic::update(const TouchSample& s, uint32_t now) {
   }
   return {};
 }
+
+bool TouchFinger::report(int fingers, uint8_t id, int16_t x, int16_t y, uint32_t now, TouchSample& out) {
+  lastMs_ = now;
+  if (fingers == 0) {
+    down_ = dropped_ = false;
+    out = {false, x_, y_};
+    return true;
+  }
+  if (dropped_) return false;
+  if (fingers > 1 || (down_ && id != id_)) { dropped_ = true; return false; }
+  down_ = true;
+  id_ = id;
+  x_ = x;
+  y_ = y;
+  out = {true, x_, y_};
+  return true;
+}
+
+bool TouchFinger::quiet(uint32_t now, TouchSample& out) {
+  if (down_ && now - lastMs_ > SILENT_MS) dropped_ = true;
+  if (dropped_) return false;
+  out = {down_, x_, y_};
+  return true;
+}
+
+bool TouchGuard::drop(bool down, uint32_t screen, uint32_t now) {
+  if (first_) { first_ = false; screen_ = screen; changedMs_ = now - SETTLE_MS; }
+  const bool changed = screen != screen_;
+  if (changed) { screen_ = screen; changedMs_ = now; }
+  if (down && !down_) bad_ = now - changedMs_ < SETTLE_MS;       // just landed
+  else if (down_ && changed) bad_ = true;                         // changed under it
+  const bool drop = bad_ && (down || down_);
+  if (!down) bad_ = false;
+  down_ = down;
+  return drop;
+}

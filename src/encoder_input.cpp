@@ -42,6 +42,7 @@ static EncoderLogic logic;
 static bool g_present = false;
 static bool g_touch = false;     // no knob: the touch panel is the input
 static TouchLogic touchLogic;
+static TouchGuard touchGuard;
 static volatile bool g_card = true;      // see setCard(); the start-up picture comes first
 static volatile bool g_cardTap = false;
 static volatile MenuAction g_menuAction = MenuAction::None;  // set on core 0, consumed by loop() (core 1)
@@ -95,9 +96,6 @@ static void onMenuAction(NavState& s, MenuAction a) {
 
 // No knob: one reading of the touch panel. Runs on the core-0 I/O task.
 static void updateTouch(NavState& s, uint32_t now) {
-  static View viewAtDown = View::Quad;
-  static Cover coverAtDown = Cover::None;
-  static bool alarmAtDown = false, wasDown = false;
   TouchSample p{false, 0, 0};
   if (!touchInput::read(p)) {                 // I2C: outside the lock
     touchLogic.cancel();                      // stays cancelled until a reading shows the finger lifted
@@ -109,10 +107,9 @@ static void updateTouch(NavState& s, uint32_t now) {
   portENTER_CRITICAL(&navMux);
   const bool alarm = ui::alarmShown();
   const Cover cover = g_card ? Cover::Card : ui::statusShown() ? Cover::Status : Cover::None;
-  if (p.down && !wasDown) { viewAtDown = s.view; alarmAtDown = alarm; coverAtDown = cover; }
-  else if (wasDown && touchStale(viewAtDown, s.view, alarmAtDown, alarm, coverAtDown, cover)) touchLogic.cancel();
-  wasDown = p.down;
-  const TouchResult r = touchApply(s, touchLogic.update(p, now), alarm, profileCount() + 1, cover);
+  TouchEvent e = touchLogic.update(p, now);
+  if (touchGuard.drop(p.down, touchScreen(s, alarm, cover), now)) { touchLogic.cancel(); e = TouchEvent{}; }
+  const TouchResult r = touchApply(s, e, alarm, profileCount() + 1, cover);
   if (r.closeCard) g_cardTap = true;
   if (r.ackAlarm) ui::ackAlarm();
   if (r.action != MenuAction::None) onMenuAction(s, r.action);

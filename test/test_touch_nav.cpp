@@ -228,15 +228,56 @@ int main() {
     MenuState m; m.sel = (uint8_t)menuVisibleAt(0);
     check(touchApply(s, {Gesture::Tap, 100, 60}, false, kVehicles, Cover::Status).action == menuActivate(m), "and settings, drawn on top, work");
   }
-  check(touchStale(View::Menu, View::Menu, false, false, Cover::None, Cover::Card), "a card came up under the finger");
-  check(touchStale(View::Menu, View::Menu, false, false, Cover::Card, Cover::None), "a card went away under the finger");
 
-  // --- A finger aimed at a screen that is gone.
-  check(!touchStale(View::Menu, View::Menu, false, false), "same screen: fine");
-  check(touchStale(View::AskUpdate, View::Quad, false, false), "the screen changed under the finger");
-  check(touchStale(View::Menu, View::Menu, false, true), "an alarm came up under the finger");
-  check(touchStale(View::Menu, View::Menu, true, false), "an alarm went away under the finger");
-  check(!touchStale(View::Quad, View::Quad, true, true), "a tap aimed at the alarm");
+
+  // --- What counts as a different screen.
+  {
+    menuSetGps(false);
+    NavState a; a.view = View::Menu;
+    const uint32_t base = touchScreen(a, false, Cover::None);
+    NavState b = a; b.menuTop = 6; b.menu.sel = 4;
+    check(touchScreen(b, false, Cover::None) == base, "scrolling is the same screen");
+    b = a; b.view = View::Quad;
+    check(touchScreen(b, false, Cover::None) != base, "another view");
+    b = a; b.menu.armed = MenuItem::ForgetAdapter;
+    check(touchScreen(b, false, Cover::None) != base, "a question on it");
+    check(touchScreen(a, true, Cover::None) != base, "an alarm");
+    check(touchScreen(a, false, Cover::Card) != base && touchScreen(a, false, Cover::Status) != base, "a card");
+    menuSetGps(true);
+    check(touchScreen(a, false, Cover::None) != base, "a GPS was found: the rows moved");
+    menuSetGps(false);
+    b = a; b.view = View::TankPick;
+    const uint32_t tank = touchScreen(b, false, Cover::None);
+    b.tank.editing = true;
+    check(touchScreen(b, false, Cover::None) != tank, "the editor on it");
+    b = a; b.view = View::TimeSet;
+    const uint32_t clock = touchScreen(b, false, Cover::None);
+    b.editField = 3; b.editDt.h = 9;
+    check(touchScreen(b, false, Cover::None) == clock, "counting up is the same screen");
+  }
+
+  // --- A double tap must not answer "Forget adapter?". The bottom row lies over Yes.
+  {
+    NavState s;
+    TouchLogic t; TouchGuard g;
+    uint32_t now = 10000;
+    go(s, Gesture::Hold);
+    while (menuVisibleAt(s.menuTop + 5) != MenuItem::ForgetAdapter) s.menuTop++;
+    MenuAction got = MenuAction::None;
+    auto touch = [&](bool down) {
+      now += 60;
+      TouchEvent e = t.update({down, 300, 270}, now);
+      if (g.drop(down, touchScreen(s, false, Cover::None), now)) { t.cancel(); e = TouchEvent{}; }
+      const TouchResult r = touchApply(s, e, false, kVehicles);
+      if (r.action != MenuAction::None) got = r.action;
+    };
+    for (int i = 0; i < 10; i++) touch(false);
+    touch(true); touch(false); touch(true); touch(false);
+    check(s.menu.armed == MenuItem::ForgetAdapter && got == MenuAction::None, "a double tap leaves the question open");
+    for (int i = 0; i < 10; i++) touch(false);
+    touch(true); touch(false);
+    check(got == MenuAction::ForgetAdapter, "a tap after reading it answers it");
+  }
 
   printf(failures ? "\n%d FAILED\n" : "\nALL PASS\n", failures);
   return failures ? 1 : 0;

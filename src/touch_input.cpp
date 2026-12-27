@@ -10,10 +10,8 @@ namespace {
 // a CrowPanel Advance 3.5" V1.4; 0x5D is the other one it can have.
 constexpr uint8_t kAddrs[] = {0x14, 0x5D};
 constexpr uint16_t kProductId = 0x8140, kStatus = 0x814E;   // status, then point 1
-constexpr uint32_t kSilentMs = 150;                         // a finger on the glass reports every ~16 ms
 uint8_t g_addr = 0;
-TouchSample g_last = {false, 0, 0};
-uint32_t g_lastMs = 0;
+TouchFinger g_finger;
 
 bool readReg(uint8_t addr, uint16_t reg, uint8_t* b, size_t n) {
   Wire.beginTransmission(addr);
@@ -49,23 +47,13 @@ bool begin() {
 
 bool read(TouchSample& out) {
   uint8_t b[9];                    // status, point 1: id, x, y, size
-  if (!g_addr || !readReg(g_addr, kStatus, b, sizeof b)) { g_last.down = false; return false; }
+  if (!g_addr || !readReg(g_addr, kStatus, b, sizeof b)) return false;
   const uint32_t now = millis();
-  if (b[0] & 0x80) {
-    taken();
-    g_lastMs = now;
-    g_last.down = (b[0] & 0x0F) != 0;
-    if (g_last.down) {             // the panel is mounted sideways: 320 wide, 480 tall
-      const int x = 479 - (b[4] | b[5] << 8), y = b[2] | b[3] << 8;
-      g_last.x = (int16_t)constrain(x, 0, 479);
-      g_last.y = (int16_t)constrain(y, 0, 319);
-    }
-  } else if (g_last.down && now - g_lastMs > kSilentMs) {
-    g_last.down = false;           // the lift was missed: it must not count as a tap or a hold
-    return false;
-  }
-  out = g_last;
-  return true;
+  if (!(b[0] & 0x80)) return g_finger.quiet(now, out);
+  taken();
+  // The panel is mounted sideways: 320 wide, 480 tall.
+  const int x = constrain(479 - (b[4] | b[5] << 8), 0, 479), y = constrain(b[2] | b[3] << 8, 0, 319);
+  return g_finger.report(b[0] & 0x0F, b[1], (int16_t)x, (int16_t)y, now, out);
 }
 
 }  // namespace touchInput

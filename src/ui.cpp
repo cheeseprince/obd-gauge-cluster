@@ -538,6 +538,12 @@ void showStatus(const char* msg, Theme t) {
   lv_label_set_text(statusLabel, msg);
   lv_obj_clear_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
   g_statusShown = true;
+  // With a knob this card covers an alarm. By touch the alarm is on top, so take it down:
+  // it is from before the link dropped, and render() is not running to clear it.
+  if (g_touch && g_alarmShown) {
+    g_alarmShown = false;
+    lv_obj_add_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);
+  }
 }
 
 void setGps(const GpsView* v) { g_gps = v ? v : &g_noGps; }
