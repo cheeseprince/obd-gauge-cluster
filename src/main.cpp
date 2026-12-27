@@ -296,7 +296,8 @@ void setup() {
   ui::begin(settings);
   gpsApp::begin(settings);   // after ui::begin()
   gpsInput::begin();         // GPS UART; harmless with no GPS fitted
-  buttonInput::begin();  // bring up the Modulino encoder on I2C; no-op if absent
+  buttonInput::begin();  // bring up the Modulino encoder on I2C, or the touch panel if absent
+  if (buttonInput::touchMode()) ui::setTouchMode();
 #if HAS_SD_LOG
   sdBegin();             // init microSD (HSPI) for CSV logging
 #endif
@@ -863,16 +864,22 @@ void loop() {
     // the overlays it must hide: that pattern needs N-1 correct calls in every
     // one of N branches, and adding a fourth overlay made it four chances per
     // branch to leave a stale full-screen label covering the gauges.
-    if (snap.view != View::Menu)        ui::hideMenu();
-    if (snap.view != View::TimeSet)     ui::hideTimeSet();
-    if (snap.view != View::VehiclePick) ui::hideVehiclePick();
-    if (snap.view != View::TankPick)    ui::hideTankPick();
+    if (buttonInput::touchMode()) {
+      char date[12];
+      gpsApp::cameraDate(date, sizeof date);
+      ui::showTouch(snap, settings, theme, date);
+    } else {
+      if (snap.view != View::Menu)        ui::hideMenu();
+      if (snap.view != View::TimeSet)     ui::hideTimeSet();
+      if (snap.view != View::VehiclePick) ui::hideVehiclePick();
+      if (snap.view != View::TankPick)    ui::hideTankPick();
 
-    if      (snap.view == View::Menu)    ui::showMenu(snap.menu, settings, theme, snap.rtcNow);
-    else if (snap.view == View::TimeSet) ui::showTimeSet(snap.editDt, snap.editField, theme);
-    else if (snap.view == View::VehiclePick)
-      ui::showVehiclePick(snap.vehSel, settings.vehicleAuto, theme);
-    else if (snap.view == View::TankPick) ui::showTankPick(snap.tank, theme);
+      if      (snap.view == View::Menu)    ui::showMenu(snap.menu, settings, theme, snap.rtcNow);
+      else if (snap.view == View::TimeSet) ui::showTimeSet(snap.editDt, snap.editField, theme);
+      else if (snap.view == View::VehiclePick)
+        ui::showVehiclePick(snap.vehSel, settings.vehicleAuto, theme);
+      else if (snap.view == View::TankPick) ui::showTankPick(snap.tank, theme);
+    }
 #endif
 
     // Choose screen by OBD link state.

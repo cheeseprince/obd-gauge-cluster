@@ -279,6 +279,50 @@ int main() {
   lv_refr_now(nullptr);
   dumpPpm("splash_day.ppm");
 
+  // --- Touch screens, for a gauge with no knob. LAST: touch mode can not be left again.
+  {
+    ui::setTouchMode();
+    menuSetGps(true);
+    NavState n;
+    n.rtcNow = DateTime{2026, 12, 17, 9, 44, 0};
+    n.editDt = n.rtcNow; n.editField = 3; n.vehSel = 2; n.tank.sel = 1;
+    auto shot = [&](const char* name) {
+      ui::render(gs, n, Theme::Day, hist, false);
+      for (Theme t : {Theme::Day, Theme::Night}) {
+        char f[48];
+        snprintf(f, sizeof f, "touch_%s_%s.ppm", name, t == Theme::Day ? "day" : "night");
+        ui::showTouch(n, settings, t, "2026-11-20");
+        lv_refr_now(nullptr);
+        dumpPpm(f);
+      }
+    };
+    shot("gauges");                                       // no cursor box, no overlay
+    n.view = View::Menu;        shot("menu");
+    n.menuTop = 6;              shot("menu_more");
+    n.menu.armed = MenuItem::ForgetAdapter; shot("confirm");
+    n.menu.armed = MenuItem::COUNT;
+    n.view = View::TimeSet;     shot("clock");
+    n.view = View::VehiclePick; shot("vehicle");
+    n.view = View::TankPick;    shot("tank");
+    n.tank.editing = true;      shot("tank_custom");
+    n.view = View::AskUpdate;   shot("ask");
+    // An alarm must be on top of every one of them: compare with the alarm alone.
+    GaugeSet hot = gs; hot.g[(int)StatId::Trans].value = 270;
+    ui::suppressAlarms(false);
+    static lv_color_t want[480 * 320];
+    bool have = false;
+    for (View v : {View::Quad, View::Menu, View::TimeSet, View::VehiclePick, View::TankPick, View::AskUpdate}) {
+      n.view = v;
+      ui::showTouch(n, settings, Theme::Day, "2026-11-20");
+      for (int k = 0; k < 1500; k++) ui::render(hot, n, Theme::Day, hist, false);
+      lv_obj_invalidate(lv_layer_top());
+      lv_refr_now(nullptr);
+      if (!ui::alarmShown()) { printf("ALARM NOT SHOWN over a touch screen\n"); return 1; }
+      if (!have) { memcpy(want, fb, sizeof want); have = true; dumpPpm("touch_alarm.ppm"); }
+      else if (memcmp(want, fb, sizeof want)) { printf("ALARM COVERED by touch screen %d\n", (int)v); return 1; }
+    }
+  }
+
   printf("wrote %d snapshots\n", readoutPageCount() + 13);
   return 0;
 }
