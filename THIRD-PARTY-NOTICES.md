@@ -20,6 +20,20 @@ below are the versions that were linked.
 | LVGL | 8.4.0 | MIT | <https://github.com/lvgl/lvgl> |
 | platform-espressif32 | 53.03.13 | Apache-2.0 | <https://github.com/pioarduino/platform-espressif32> |
 
+## Data in the binary
+
+| Data | Version | Licence | Source |
+| :--- | :--- | :--- | :--- |
+| Time zone boundaries (`data/tz.bin`, simplified) | 2026f | ODbL-1.0, © OpenStreetMap contributors | <https://github.com/evansiroky/timezone-boundary-builder> |
+
+Contains information from timezone-boundary-builder, derived from OpenStreetMap, which is made
+available under the Open Database License (<https://opendatacommons.org/licenses/odbl/1-0/>). The
+same licence applies to `data/tz.bin`; `docs/GPS.md` says how to rebuild it.
+
+The license plate camera list is **not** in the binary. Each device downloads it from FlockHopper when
+its owner asks. Camera locations: DeFlock volunteers and OpenStreetMap contributors (ODbL), via
+FlockHopper (dontgetflocked.com).
+
 ## A note on the LGPL-2.1 component
 
 The Arduino core for ESP32 is **LGPL-2.1** and is statically linked into the distributed binary.

@@ -1,18 +1,18 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:e09df7c3-f331-502e-a9f9-4c6a779d67cd",
+  "serialNumber": "urn:uuid:5df384af-cb12-57b9-89d4-1f0234640d56",
   "version": 1,
   "metadata": {
     "component": {
       "type": "firmware",
       "name": "crowpanel_obd",
-      "version": "v0.4.11",
+      "version": "v0.5.0",
       "description": "ESP32-S3 OBD-II gauge cluster firmware",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "db422ffc6317c1bc788e780ede660bd50239e8f93d0e9a74e3c866d02973f341"
+          "content": "a4400d87e7bee30f52f1768162e3a01ebedfe543a265d9c887135e6afd0b7155"
         }
       ],
       "externalReferences": [
