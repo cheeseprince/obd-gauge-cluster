@@ -61,7 +61,15 @@ class Gunzip {
         pos_ = (pos_ + out) & (TINFL_LZ_DICT_SIZE - 1);
         d += in; n -= in;
         if (r < 0) return false;
-        if (r == TINFL_STATUS_DONE) { st_ = kTrailer; k_ = 0; }
+        if (r == TINFL_STATUS_DONE) {
+          st_ = kTrailer;
+          k_ = 0;
+          // The decompressor reads ahead, so it may still hold the first bytes of the
+          // trailer. Take them from there, or a good download looks cut short.
+          uint32_t held = z_->m_num_bits;
+          auto bits = z_->m_bit_buf >> (held & 7);
+          for (held >>= 3; held; --held, bits >>= 8) if (!trailer((uint8_t)bits)) return false;
+        }
         else if (!in && !out) return false;       // no progress: damaged
         continue;
       }
@@ -77,15 +85,7 @@ class Gunzip {
         case kName: if (!b) next(kComment); break;
         case kComment: if (!b) next(kHcrc); break;
         case kHcrc: if (++k_ == 2) st_ = kBody; break;
-        case kTrailer:
-          tail_[k_] = b;
-          if (++k_ == 8) {
-            uint32_t c, s;
-            memcpy(&c, tail_, 4); memcpy(&s, tail_ + 4, 4);
-            if (c != crc_ || s != size_) return false;
-            st_ = kDone;
-          }
-          break;
+        case kTrailer: if (!trailer(b)) return false; break;
         default: return false;                    // data after the end
       }
     }
@@ -101,6 +101,16 @@ class Gunzip {
     if (s == kComment && !(flags_ & 16)) s = kHcrc;
     if (s == kHcrc && !(flags_ & 2)) s = kBody;
     st_ = s;
+  }
+  // CRC-32 and size of the unpacked data.
+  bool trailer(uint8_t b) {
+    if (st_ != kTrailer) return false;
+    tail_[k_] = b;
+    if (++k_ < 8) return true;
+    uint32_t c, s;
+    memcpy(&c, tail_, 4); memcpy(&s, tail_ + 4, 4);
+    st_ = kDone;
+    return c == crc_ && s == size_;
   }
   CameraPacker& packer_;
   uint8_t* dict_ = nullptr;
