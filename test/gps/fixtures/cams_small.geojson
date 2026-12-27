@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.9900, 40.0030]},
+     "properties": {"osmId": 1, "osmType": "node", "brand": "Flock Safety"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.9880, 40.0020]},
+     "properties": {"osmId": 2, "osmType": "node", "brand": "Motorola Solutions"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.9900, 39.9995]},
+     "properties": {"osmId": 3, "osmType": "node", "brand": "Flock Safety"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.9900, 40.0200]},
+     "properties": {"osmId": 4, "osmType": "node", "brand": "Flock Safety"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-73.9905, 40.0025]},
+     "properties": {"osmId": 5, "osmType": "node"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-149.9000, 61.2000]},
+     "properties": {"osmId": 6, "osmType": "node", "brand": "Flock Safety"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-149.8720, 61.2000]},
+     "properties": {"osmId": 7, "osmType": "node", "brand": "Genetec"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-100.0000, 40.0000]},
+     "properties": {"osmId": 8, "osmType": "way", "brand": "Flock Safety"}}
+  ]
+}

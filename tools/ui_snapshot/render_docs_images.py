@@ -46,6 +46,7 @@ DIRECT = {
     "splash_day.png":   "splash_day.ppm",
     "settings.png":     "menu_day.ppm",
     "gps_status.png":   "gps_status_day.ppm",
+    "cameras.png":      "cameras_day.ppm",
 }
 
 # statusbar_states.png is a composite: five 24px status bands, each with a

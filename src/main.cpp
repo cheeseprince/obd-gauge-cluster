@@ -27,8 +27,10 @@
 #include "vehicle_registry.h"
 #include "pid_decode.h"        // effectiveTankGal — the mock build gets it no other way
 #include "vin.h"
-#include "gps/gps_app.h"       // clock and location from an optional GPS
+#include "gps/camera_update.h"
+#include "gps/gps_app.h"       // clock, location and cameras from an optional GPS
 #include "gps/gps_input.h"
+#include "gps/gps_policy.h"    // nextCamRange
 #ifndef FW_DATE
 #define FW_DATE __DATE__
 #endif
@@ -377,6 +379,15 @@ static void applyNightCycle(const char* suffix) {
   Serial.printf("[THEME] mode=%s%s\n", nightModeLabel(settings), suffix);
 }
 
+// Shown on the status card while View::AskUpdate is open.
+static void showAskUpdate() {
+  char date[12], v[192];
+  gpsApp::cameraDate(date, sizeof date);
+  snprintf(v, sizeof v, "Update the camera list?\n\nYours is from %s.\nNeeds WiFi. OBD stops for\na few minutes.\n\n"
+           "press: update   turn: not now", date);
+  ui::showStatus(v, theme);
+}
+
 void loop() {
   uint32_t now = millis();
 
@@ -531,6 +542,10 @@ void loop() {
       saveSettings(settings);
       Serial.printf("[UNITS] %s\n", settings.metric ? "metric" : "imperial");
       break;
+    case MenuAction::CycleCameraRange:
+      settings.camRange = nextCamRange(settings.camRange);
+      saveSettings(settings);
+      break;
     case MenuAction::ToggleLocation:
       if (settings.geoAuto && !geoValid(settings.geo)) break;   // nothing typed in to switch to
       settings.geoAuto = !settings.geoAuto;
@@ -557,10 +572,11 @@ void loop() {
       break;
 #if HAS_OTA
     case MenuAction::OpenWifiSetup:
+    case MenuAction::UpdateCameras:
     case MenuAction::CheckUpdate: {
-      // Both flows run BLOCKING here on core 1 (they own the screen anyway)
+      // These flows run BLOCKING here on core 1 (they own the screen anyway)
       // with the OBD task idled so nothing else touches the WiFi radio. The
-      // pump keeps LVGL served so status text actually paints. Both flows end
+      // pump keeps LVGL served so status text actually paints. They all end
       // in a restart — the cleanest way back to a normal radio/OBD state
       // (the knob's WiFi must rejoin the adapter's AP from scratch anyway).
       confirmRunningImage();               // they end in a restart, maybe within 20 s of boot
@@ -581,6 +597,8 @@ void loop() {
 #endif
       if (menuAct == MenuAction::OpenWifiSetup) {
         otaPortalRun(pump);
+      } else if (menuAct == MenuAction::UpdateCameras) {
+        cameraUpdate(pump);
       } else {
         // otaCheckUpdate() reboots itself internally on SUCCESS (and calls
         // otaPersistStackMins() there before doing so — see that function's
@@ -589,7 +607,7 @@ void loop() {
         otaCheckUpdate(pump, settings.geo);
       }
       Serial.println("[OTA] flow done — restarting");
-      // Reached for OpenWifiSetup always, and for CheckUpdate on every exit
+      // Reached for OpenWifiSetup and UpdateCameras always, and for CheckUpdate on every exit
       // except the internal-restart SUCCESS path (see above) — so this is
       // the one-and-only persist call for those paths, same helper the
       // success path uses.
@@ -712,6 +730,27 @@ void loop() {
   buttonInput::lockNav();
   snap = navState;
   buttonInput::unlockNav();
+
+  // Once after start-up: offer to update an old camera list. Goes away by itself
+  // after 20 s or as soon as the truck moves; never starts anything unasked.
+  {
+    static uint32_t askedMs = 0;
+    static bool askDone = false;
+    if (!askDone && now > 9000) {
+      if (snap.view == View::Quad && gpsApp::askUpdateNow()) {
+        askedMs = now;
+        buttonInput::lockNav();
+        if (navState.view == View::Quad) navState.view = View::AskUpdate;
+        buttonInput::unlockNav();
+      }
+      askDone = now > 60000 || askedMs;           // the clock may take a moment to be known
+    }
+    if (snap.view == View::AskUpdate && askedMs && (now - askedMs > 20000 || gpsApp::driving())) {
+      buttonInput::lockNav();
+      if (navState.view == View::AskUpdate) navState.view = View::Quad;
+      buttonInput::unlockNav();
+    }
+  }
 
   gpsApp::tick(now, settings, snap);   // before the theme: it may update the location
 
@@ -862,10 +901,15 @@ void loop() {
       static uint32_t linkUpSince = 0;
       if (!linkSeen) { linkSeen = true; linkUpSince = now; }
       ui::suppressAlarms(now - linkUpSince < 10000);
-      ui::showStatus(nullptr);
       ui::render(gauges, snap, theme, history, settings.metric);
-    } else if (snap.view == View::GpsStatus) {
-      // This page does not need the OBD link. Alarms stay off: with the link down
+      if (snap.view == View::AskUpdate && !ui::alarmShown()) showAskUpdate();   // an alarm replaces the card
+      else ui::showStatus(nullptr);
+    } else if (snap.view == View::AskUpdate) {
+      ui::suppressAlarms(true);                             // link down: a press answers the question
+      ui::render(gauges, snap, theme, history, settings.metric);
+      showAskUpdate();
+    } else if (snap.view == View::GpsStatus || snap.view == View::Cameras) {
+      // These pages do not need the OBD link. Alarms stay off: with the link down
       // the values are old, and one that was up when it dropped must not return.
       ui::suppressAlarms(true);
       ui::hideStatusUnlinked();

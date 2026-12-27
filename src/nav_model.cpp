@@ -72,10 +72,37 @@ static void cursorStep(NavState& s, int dir) {
   s.quadPage = quadPageForStat(s.focus);
 }
 
+static volatile bool g_camerasPage = false;   // written by core 1, read by the core-0 input task
+void setCamerasPage(bool on) { g_camerasPage = on; }
+
+// One knob detent. Quad: next/previous tile, with the Cameras page (if any)
+// between the last tile and the first. Cameras: back to the first or last tile.
+static void knobStep(NavState& s, int dir) {
+  if (s.view == View::Cameras || (g_camerasPage && s.view == View::Quad)) {
+    int order[STAT_COUNT];
+    const int n = readingOrder(order);
+    if (n == 0) return;
+    if (s.view == View::Cameras) {
+      s.view = View::Quad;
+      s.focus = (StatId)order[dir > 0 ? 0 : n - 1];
+      s.quadPage = quadPageForStat(s.focus);
+      return;
+    }
+    if ((int)s.focus == order[dir > 0 ? n - 1 : 0]) { s.view = View::Cameras; return; }
+  }
+  cursorStep(s, dir);
+}
+
 // Encoder cursor: move the highlighted stat across all displayed stats in reading
 // order (0..15 in screen layout, wrapping, never Baro), auto-paging as it goes.
-void cursorNext(NavState& s) { cursorStep(s, +1); }
-void cursorPrev(NavState& s) { cursorStep(s, -1); }
+void cursorNext(NavState& s) { knobStep(s, +1); }
+void cursorPrev(NavState& s) { knobStep(s, -1); }
+
+void openMenu(NavState& s) {
+  s.menuFromCameras = s.view == View::Cameras;
+  s.view = View::Menu;
+}
+void closeMenu(NavState& s) { s.view = s.menuFromCameras ? View::Cameras : View::Quad; }
 
 // Encoder short-press: in Quad, enter Focus on the highlighted stat; in Focus,
 // return to the quad page holding it.

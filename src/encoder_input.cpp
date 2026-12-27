@@ -103,11 +103,12 @@ void update(NavState& s) {
     for (int32_t i = 0; i > d; i--) menuMove(s.menu, -1);   // CCW = up
     if (ev == EncEvent::PressShort) {
       MenuAction a = menuActivate(s.menu);
-      if (a == MenuAction::CloseMenu)        s.view = View::Quad;
+      if (a == MenuAction::CloseMenu)        nav::closeMenu(s);
       else if (a == MenuAction::OpenTimeSet) { s.editDt = s.rtcNow; s.editField = 0; s.view = View::TimeSet; }
       else if (a == MenuAction::OpenVehiclePick) { s.vehSel = g_vehPickSeed; s.view = View::VehiclePick; }  // seed to Auto-detect row or the current lock (pushed by main.cpp; no `settings` access here — see g_vehCommit*/g_vehPickSeed above)
       else if (a == MenuAction::OpenTankPick) { tankPickSeed(s.tank, g_tankPickSeed); s.view = View::TankPick; }
       else if (a == MenuAction::OpenGpsStatus) s.view = View::GpsStatus;
+      else if (a == MenuAction::OpenCameras)   s.view = View::Cameras;
       // ForgetAdapter/ResetTrip must ALSO close the menu, same as CloseMenu:
       // their feedback lives OUTSIDE the menu overlay (the status overlay for
       // Forget; the gauges for Reset trip), and statusLabel/menuLabel are both
@@ -121,7 +122,7 @@ void update(NavState& s) {
       }
       else if (a != MenuAction::None)        g_menuAction = a;   // applied by loop()
     }
-    if (ev == EncEvent::PressLong) s.view = View::Quad;        // hold closes
+    if (ev == EncEvent::PressLong) nav::closeMenu(s);          // hold closes
   } else if (s.view == View::TimeSet) {
     for (int32_t i = 0; i < d; i++) adjustField(s.editDt, s.editField, +1);
     for (int32_t i = 0; i > d; i--) adjustField(s.editDt, s.editField, -1);
@@ -160,7 +161,12 @@ void update(NavState& s) {
       else                  s.view = View::Menu;
     }
     if (ev == EncEvent::PressLong) s.view = View::Menu;
-  } else {
+  } else if (s.view == View::AskUpdate) {                 // "Update the camera list?" at start-up
+    if (ev == EncEvent::PressShort) {
+      if (ui::alarmShown()) ui::ackAlarm();
+      else { g_menuAction = MenuAction::UpdateCameras; s.view = View::Quad; }
+    } else if (d != 0 || ev == EncEvent::PressLong) s.view = View::Quad;   // not now
+  } else {                                                // Quad, Focus, Cameras
     const int32_t step = logic.paced(d, now);             // a fast spin must not jump whole pages
     if (step > 0) nav::cursorNext(s);                     // CW / right = next stat
     if (step < 0) nav::cursorPrev(s);                     // CCW / left = prev stat
@@ -168,7 +174,7 @@ void update(NavState& s) {
       if (ui::alarmShown()) ui::ackAlarm();               // dismiss the alarm overlay
       else                  nav::press(s);                // else normal Focus / back nav
     }
-    if (ev == EncEvent::PressLong) { menuReset(s.menu); s.view = View::Menu; }  // open menu
+    if (ev == EncEvent::PressLong) { menuReset(s.menu); nav::openMenu(s); }
   }
   portEXIT_CRITICAL(&navMux);
 

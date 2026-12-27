@@ -11,7 +11,8 @@
 #include "alarm_holdoff.h"  // 4-second persistence gate for alarms
 #include "alarm_ack.h"      // press-to-dismiss state for the alarm overlay
 #include "sd_log.h"         // logStatus() for the menu Logging row
-#include "gps/gps_ui.h"     // GPS status page
+#include "gps/gps_ui.h"     // Cameras and GPS status pages
+#include "gps/gps_policy.h" // camRangeLabel for the menu row
 
 static const GpsView  g_noGps{};            // before setGps(): "no GPS"
 static const GpsView* g_gps = &g_noGps;
@@ -500,7 +501,7 @@ bool alarmShown() { return g_alarmShown; }
 void begin(const Settings& s) {
   buildQuad();
   buildFocus();
-  gpsui::build();          // a screen, so alarms cover it
+  gpsui::build();          // screens, so alarms cover them
   buildAlarm();            // alarm banner on lv_layer_top() — created once, hidden by default
   buildStatus();           // status overlay on lv_layer_top() — hidden by default
   buildMenu();             // settings menu overlay on lv_layer_top() — hidden by default
@@ -600,6 +601,7 @@ void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& no
   //
   // The knob already scrolled past the bottom (menuMove wraps and skips hidden
   // rows); only the drawing was stuck showing everything at once.
+  char camVal[14]; snprintf(camVal, sizeof camVal, "[ %s ]", camRangeLabel(s.camRange, s.metric));
   struct MRow { MenuItem it; const char* name; const char* val; };
   const MRow rows[] = {
     { MenuItem::NightMode,     "Night mode",    nightVal  },
@@ -614,6 +616,9 @@ void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& no
     { MenuItem::WifiSetup,     "WiFi setup",    nullptr   },
     { MenuItem::CheckUpdate,   "Check update / time sync", nullptr },
     { MenuItem::Version,       "Version",       nullptr   },
+    { MenuItem::Cameras,       "Cameras",       nullptr   },
+    { MenuItem::CameraRange,   "Camera range",  camVal    },
+    { MenuItem::UpdateCameras, "Update cameras", g_gps->camAge },
     { MenuItem::GpsStatus,     "GPS status",    g_gps->silent ? "[ NO GPS ]" : g_gps->fix.valid ? "[ FIX ]" : "[ NO FIX ]" },
     { MenuItem::Location,      "Location",      s.geoAuto ? "[ GPS ]" : "[ MANUAL ]" },
     { MenuItem::Close,         "Close",         nullptr   },
@@ -750,7 +755,9 @@ void showSplash(const DateTime& now, bool rtcValid) {
 void hideSplash() { lv_obj_add_flag(splashScreen, LV_OBJ_FLAG_HIDDEN); }
 
 void render(const GaugeSet& gs, const NavState& navState, Theme theme, const HistorySet& hist, bool metric) {
-  if (navState.view == View::GpsStatus) {
+  if (navState.view == View::Cameras) {
+    gpsui::renderCameras(*g_gps, theme == Theme::Night, metric);
+  } else if (navState.view == View::GpsStatus) {
     gpsui::renderStatus(*g_gps, theme == Theme::Night, metric);
   } else if (navState.view != View::Focus) {
     // --- Quad page ---

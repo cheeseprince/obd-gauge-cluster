@@ -1,0 +1,135 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -73.99,
+     40.003
+    ]
+   },
+   "properties": {
+    "osmId": 1,
+    "osmType": "node",
+    "brand": "Flock Safety",
+    "direction": 90
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -73.988,
+     40.002
+    ]
+   },
+   "properties": {
+    "osmId": 2,
+    "osmType": "node",
+    "brand": "Motorola Solutions",
+    "direction": 0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -73.99,
+     39.9995
+    ]
+   },
+   "properties": {
+    "osmId": 3,
+    "osmType": "node",
+    "brand": "Flock Safety",
+    "direction": 355,
+    "directions": [
+     355,
+     175,
+     40
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -73.99,
+     40.02
+    ]
+   },
+   "properties": {
+    "osmId": 4,
+    "osmType": "node",
+    "brand": "Flock Safety",
+    "direction": 0,
+    "directionCardinal": "N"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -73.9905,
+     40.0025
+    ]
+   },
+   "properties": {
+    "osmId": 5,
+    "osmType": "node",
+    "direction": 359.5
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -149.9,
+     61.2
+    ]
+   },
+   "properties": {
+    "osmId": 6,
+    "osmType": "node",
+    "brand": "Flock Safety"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -149.872,
+     61.2
+    ]
+   },
+   "properties": {
+    "osmId": 7,
+    "osmType": "node",
+    "brand": "Genetec"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -100.0,
+     40.0
+    ]
+   },
+   "properties": {
+    "osmId": 8,
+    "osmType": "way",
+    "brand": "Flock Safety"
+   }
+  }
+ ]
+}

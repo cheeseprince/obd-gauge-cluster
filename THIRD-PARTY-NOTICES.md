@@ -30,6 +30,10 @@ Contains information from timezone-boundary-builder, derived from OpenStreetMap,
 available under the Open Database License (<https://opendatacommons.org/licenses/odbl/1-0/>). The
 same licence applies to `data/tz.bin`; `docs/GPS.md` says how to rebuild it.
 
+The license plate camera list is **not** in the binary. Each device downloads it from FlockHopper when
+its owner asks. Camera locations: DeFlock volunteers and OpenStreetMap contributors (ODbL), via
+FlockHopper (dontgetflocked.com).
+
 ## A note on the LGPL-2.1 component
 
 The Arduino core for ESP32 is **LGPL-2.1** and is statically linked into the distributed binary.

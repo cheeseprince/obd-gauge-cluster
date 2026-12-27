@@ -43,7 +43,7 @@ static_assert(sizeof(OTA_PUBKEY_PEM) > 64,
               "OTA_PUBKEY_PEM must hold a real EC P-256 public key (see ota_pubkey.h)");
 
 // Show a message and hold it long enough to read (terminal states).
-static void say(void (*pump)(const char*), const char* msg, uint32_t holdMs = 4000) {
+void say(void (*pump)(const char*), const char* msg, uint32_t holdMs) {
   Serial.printf("[OTA] %s\n", msg);
   pump(msg);
   uint32_t t0 = millis();
@@ -95,7 +95,7 @@ static size_t largestFreeBlock() {
   return heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 }
 
-static bool joinKnownWifi(void (*pump)(const char*), char* ssidOut, size_t ssidN) {
+bool joinKnownWifi(void (*pump)(const char*), char* ssidOut, size_t ssidN) {
   WifiCredList list;
   credLoad(list);
   if (list.n == 0) { say(pump, "Update: no WiFi saved\nRun 'WiFi setup' first"); return false; }

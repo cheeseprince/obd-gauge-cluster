@@ -44,5 +44,34 @@ int main() {
     CHECK(locationNeedsSave(geo(35.0f, -114.6f, -8), geo(35.0f, -114.59f, -7, false)));  // Colorado River
     CHECK(locationNeedsSave(geo(36.1f, -111.2f, -7, true), geo(36.1f, -111.2f, -7, false)));
   }
+  {  // camera range options, imperial and metric labels, safe on a bad index
+    CHECK(kCamRangeCount == 4);
+    CHECK_NEAR(camRangeM(1), 0.25 * 1609.344, 1e-6);
+    CHECK_NEAR(camRangeM(99), 0.25 * 1609.344, 1e-6);
+    CHECK_STR(camRangeLabel(0, false), "0.1 mi");
+    CHECK_STR(camRangeLabel(3, false), "1 mi");
+    CHECK_STR(camRangeLabel(1, true), "400 m");
+    CHECK_STR(camRangeLabel(3, true), "1.6 km");
+    CHECK(nextCamRange(0) == 1);
+    CHECK(nextCamRange(3) == 0);
+    CHECK(nextCamRange(77) == 0);
+  }
+  {  // camera list: ask once a day when it was neither downloaded nor checked for 30 days
+    const int64_t day = 86400, t = 1800000000;
+    CHECK(!cameraAskDue(t, t - 29 * day, 0, 0));
+    CHECK(cameraAskDue(t, t - 31 * day, 0, 0));
+    CHECK(!cameraAskDue(t, t - 90 * day, t - 5 * day, 0));        // checked recently, nothing new
+    CHECK(!cameraAskDue(t, t - 90 * day, 0, t - day / 2));        // already asked today
+    CHECK(cameraAskDue(t, t - 90 * day, 0, t - day));
+    CHECK(!cameraAskDue(t, 0, 0, 0));                             // no list on this unit: nothing to keep fresh
+    CHECK(!cameraAskDue(1600000000, t, 0, 0));                    // clock behind the list: do not trust it
+    // a download that lost most of the cameras is refused
+    CHECK(cameraListPlausible(149000, 148868));
+    CHECK(cameraListPlausible(125000, 148868));
+    CHECK(!cameraListPlausible(100000, 148868));
+    CHECK(!cameraListPlausible(900, 0) && cameraListPlausible(120000, 0));
+    CHECK(parseHttpDate("Sat, 26 Dec 2026 21:05:09 GMT") == 1798319109);
+    CHECK(parseHttpDate("nonsense") == 0 && parseHttpDate("") == 0 && parseHttpDate("Sat, 26 Foo 2026 21:05:09 GMT") == 0);
+  }
   TEST_MAIN_END();
 }

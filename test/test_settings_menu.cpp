@@ -11,7 +11,7 @@ int main() {
   // Move wraps both directions and clears any armed confirm.
   menuMove(m, -1);
   check(m.sel == (uint8_t)MenuItem::Close, "wrap up to Close");   // last item
-  check((int)MenuItem::COUNT == 15, "15 menu items");   // + GPS status, Location
+  check((int)MenuItem::COUNT == 18, "18 menu items");   // + GPS status, Location, three camera rows
   menuMove(m, +1);
   check(m.sel == 0, "wrap down to NightMode");
 

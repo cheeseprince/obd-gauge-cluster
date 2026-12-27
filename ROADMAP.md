@@ -39,7 +39,8 @@ only age badly. Vehicle support moves when a car is available to scan.
 - **Location history.** The optional GPS added in 2026-12 sets the clock, the time zone and
   the sunrise/sunset location. It is not a tracker: the device stores **one** location, replaced
   when you have moved about 25 miles, never a trail. Positions are not written to the SD log or
-  the serial console, and nothing is sent anywhere. Earlier versions of this page said a GPS
+  the serial console, and none is ever sent anywhere. The camera list is downloaded whole, so
+  the request does not reveal a location. Earlier versions of this page said a GPS
   was not planned at all, for that reason. The limits above are what changed our mind, and they
   are meant to stay.
 
