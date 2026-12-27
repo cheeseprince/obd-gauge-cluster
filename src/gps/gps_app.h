@@ -13,7 +13,7 @@
 
 namespace gpsApp {
 void begin(Settings& s);                                    // after ui::begin()
-void tick(uint32_t now, Settings& s, const NavState& nav);  // every loop(); cheap when nothing is new
+void tick(uint32_t now, Settings& s, const NavState& nav, bool night);  // every loop(); cheap when nothing is new
 uint32_t cameraCount();                                     // 0 = no camera list on this gauge
 uint32_t cameraVersion();                                   // Unix time it was downloaded (0 = none)
 void cameraDate(char* buf, size_t len);                     // "2026-12-17", or "none"

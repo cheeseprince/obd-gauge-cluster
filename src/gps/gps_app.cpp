@@ -5,16 +5,25 @@
 #include <Preferences.h>
 #include <esp_flash.h>
 
+#include <algorithm>
+#include <cmath>
+#include <new>
+
 #include "../button_input.h"
+#include "../sd_log.h"
 #include "../ui.h"
 #include "../wifi_cred_store.h"
 #include "arrows.h"
+#include "auto_zoom.h"
 #include "camera_db.h"
 #include "data_slot.h"
 #include "gps_input.h"
+#include "gps_map.h"
 #include "gps_policy.h"
 #include "gps_view.h"
 #include "localtime.h"
+#include "map_warp.h"
+#include "motion.h"
 #include "tz_db.h"
 
 extern const uint8_t kTzStart[] asm("_binary_data_tz_bin_start");
@@ -31,6 +40,8 @@ constexpr uint32_t kSlotSize = 0x400000;
 constexpr uint32_t kZoneEveryMs = 30000;
 constexpr uint32_t kClockEveryMs = 15UL * 60 * 1000;
 constexpr uint32_t kClockRetryMs = 10000;
+constexpr uint32_t kFrameMs = 60;                        // Cameras page over a map: at most this often
+constexpr uint32_t kMapEveryMs = 100, kNoMapEveryMs = 1000;   // pause between map drawings; without a map here
 
 TzDb g_tz;
 GpsSnap g_snap;
@@ -45,6 +56,23 @@ const esp_partition_t* g_part[2] = {nullptr, nullptr};
 int g_slot = -1;                       // the one in use
 int64_t g_checked = 0, g_asked = 0;    // NVS: last update check, last time the driver was asked
 bool g_haveWifi = false;
+
+// Everything the street map needs, allocated when the map starts.
+struct MapState {
+  Motion motion;               // where to draw the map between GPS reports
+  AutoZoom zoom;               // map scale: follows the cameras
+  CameraHit hits[GpsView::kMaxDots];
+  // Cameras in range at the latest report, as metres east and north of it. Every frame
+  // moves them with the vehicle, which is far cheaper than searching again.
+  struct Near { float e, n; uint8_t brand, nDirs, dirs[8]; } near[GpsView::kMaxDots];
+  size_t nNear = 0;
+  double lat = 0, lon = 0;     // the report they were measured from
+  GpsView::Dot dots[GpsView::kMaxDots];
+  // the picture being drawn
+  uint32_t no = 0, ms = 0;
+  bool waiting = false;
+};
+MapState* g_map = nullptr;     // nullptr = no map: plain arrows
 
 bool loadCameras() {
   const esp_partition_t** part = g_part;
@@ -128,7 +156,105 @@ void updateClock(uint32_t now, const Settings& s, const NavState& nav) {
   }
 }
 
-void buildView(uint32_t now, const Settings& s, bool camerasShown) {
+MapScene mapScene(uint32_t now, bool night) {
+  const Motion::Pose p = g_map->motion.at(now);
+  MapScene m;
+  m.lat = p.lat;
+  m.lon = p.lon;
+  m.headingDeg = p.headingDeg;
+  m.mPerPx = p.mPerPx;
+  m.night = night;
+  return m;
+}
+
+// The Cameras page over the map. False if there is no picture to show: plain arrows then.
+bool buildMapView(uint32_t now, bool night) {
+  const MapScene m = mapScene(now, night);
+  MapScene drawn;
+  g_view.map = gpsMap::image(m, drawn);
+  if (!g_view.map) return false;
+  g_view.mapW = MapRenderer::kW;
+  g_view.mapH = MapRenderer::kH;
+  g_view.warp = warpFor(m, drawn, MapRenderer::kW, MapRenderer::kH, 480, 320);
+  g_view.mPerPx = m.mPerPx;
+  g_view.mapHeading = (float)m.headingDeg;
+  // Cameras as seen from exactly the place the map is shown for, nearest first.
+  float oe, on;
+  groundOffset(g_map->lat, g_map->lon, m.lat, m.lon, oe, on);
+  CameraHit* const hits = g_map->hits;
+  const size_t n = g_map->nNear;
+  for (size_t i = 0; i < n; i++) {
+    const float e = g_map->near[i].e - oe, no = g_map->near[i].n - on;
+    CameraHit h{};
+    h.distM = std::sqrt(e * e + no * no);
+    h.bearingDeg = std::atan2(e, no) * 57.2957795f;
+    if (h.bearingDeg < 0) h.bearingDeg += 360;
+    h.brand = g_map->near[i].brand;
+    h.rec = (uint32_t)i;
+    hits[i] = h;
+  }
+  std::sort(hits, hits + n, [](const CameraHit& a, const CameraHit& b) { return a.distM < b.distM; });
+  for (size_t i = 0; i < n; i++) {
+    const MapState::Near& c = g_map->near[hits[i].rec];
+    GpsView::Dot& d = g_map->dots[i];
+    d.deg = (float)(hits[i].bearingDeg - m.headingDeg);
+    d.distM = (float)hits[i].distM;
+    d.nDirs = c.nDirs;
+    memcpy(d.dirs, c.dirs, sizeof d.dirs);
+  }
+  g_view.dots = g_map->dots;
+  g_view.nDots = n;
+  g_view.n = buildArrows(hits, n, m.headingDeg, g_view.arrows, GpsView::kMaxArrows);
+  return true;
+}
+
+// Three speeds:
+//   once a second  a new position: search the cameras, update motion and zoom
+//   now and then   ask the map task for a new picture, when the last one no longer
+//                  covers the screen well; for where we will be when it is ready
+//   every frame    slide and turn that picture, and place dots and arrows on it
+// Returns true when the page should be drawn again now.
+bool mapTick(uint32_t now, const Settings& s, bool changed, bool newRmc, bool night, uint32_t lastBuild) {
+  MapState& m = *g_map;
+  if (newRmc || changed) {
+    const GpsFix& f = g_snap.fix;
+    const double range = camRangeM(s.camRange);
+    const size_t n = g_db.query(f.lat, f.lon, range, m.hits, GpsView::kMaxDots);
+    const double scale = m.zoom.update(m.hits, n, range);
+    m.motion.report(f.lat, f.lon, f.courseValid ? f.speedMph : 0, f.courseDeg, g_heading.headingDeg(), scale, now);
+    m.lat = f.lat;
+    m.lon = f.lon;
+    m.nNear = n;
+    for (size_t i = 0; i < n; i++) {
+      const double b = m.hits[i].bearingDeg * 0.01745329252;
+      MapState::Near& c = m.near[i];
+      c.e = (float)(m.hits[i].distM * sin(b));
+      c.n = (float)(m.hits[i].distM * cos(b));
+      c.brand = m.hits[i].brand;
+      c.nDirs = (uint8_t)g_db.directions(m.hits[i], c.dirs);
+    }
+  }
+  const bool arrived = m.waiting && gpsMap::finished(m.no);
+  if (arrived) m.waiting = false;
+  const bool moving = m.motion.moving(now);
+  if (!m.waiting && (changed || now - m.ms >= (g_view.map ? kMapEveryMs : kNoMapEveryMs))) {
+    MapScene drawn;
+    const bool have = gpsMap::image(mapScene(now, night), drawn) != nullptr;
+    const MapScene ahead = mapScene(now + std::min(gpsMap::lastDrawMs(), (uint32_t)800), night);
+    const WarpGap g = have ? warpGap(ahead, drawn) : WarpGap{};
+    // Moving: only when the picture runs out. Standing: once more, exactly in place.
+    const bool due = !have || (moving ? g.px > 36 || g.deg > 8 || g.ratio > 1.12f
+                                      : g.px > 1 || g.deg > 0.5f || g.ratio > 1.01f);
+    if (due) {
+      m.no = gpsMap::request(ahead);
+      m.ms = now;
+      m.waiting = m.no != 0;
+    }
+  }
+  return arrived || (g_view.map && moving && now - lastBuild >= kFrameMs);
+}
+
+void buildView(uint32_t now, const Settings& s, bool camerasShown, bool night) {
   const GpsFix& f = g_snap.fix;
   g_view.fix = f;
   g_view.st = g_snap.st;
@@ -136,8 +262,10 @@ void buildView(uint32_t now, const Settings& s, bool camerasShown) {
   g_view.camData = g_db.count() > 0;
   g_view.mode = g_heading.mode();
   g_view.rangeLabel = camRangeLabel(s.camRange, s.metric);
-  g_view.n = camerasShown && !g_snap.silent   // no arrows from an old position
-                 ? arrowsForFix(f, g_db, g_heading, camRangeM(s.camRange), g_view.arrows, GpsView::kMaxArrows) : 0;
+  g_view.n = g_view.nDots = 0;
+  g_view.map = nullptr;
+  if (camerasShown && f.valid && !g_snap.silent && !(g_map && buildMapView(now, night)))   // never from an old position
+    g_view.n = arrowsForFix(f, g_db, g_heading, camRangeM(s.camRange), g_view.arrows, GpsView::kMaxArrows);
   g_view.camAge[0] = '\0';
   if (g_dataVersion && g_rtcNow > g_dataVersion)
     snprintf(g_view.camAge, sizeof g_view.camAge, "[ %d days ]", (int)((g_rtcNow - g_dataVersion) / 86400));
@@ -176,9 +304,9 @@ void begin(Settings& s) {
   ui::setGps(&g_view);
 }
 
-void tick(uint32_t now, Settings& s, const NavState& nav) {
+void tick(uint32_t now, Settings& s, const NavState& nav, bool night) {
   static uint32_t lastRmc = 0, lastBuild = 0, lastZone = 0, rateMs = 0, rateN = 0;
-  static bool wasSilent = true, wasAuto = true, seen = false;
+  static bool wasSilent = true, wasAuto = true, seen = false, mapTried = false, lastNight = false;
   static View lastView = View::Quad;
   static uint8_t lastRange = 0xFF;
 
@@ -188,6 +316,12 @@ void tick(uint32_t now, Settings& s, const NavState& nav) {
     seen = true;
     menuSetGps(true);
     nav::setCamerasPage(true);
+  }
+  if (seen && !mapTried && sdHasMap()) {   // also when a card with a map is put in later
+    mapTried = true;
+    void* mem = heap_caps_malloc(sizeof(MapState), MALLOC_CAP_SPIRAM);
+    if (mem && gpsMap::start()) g_map = new (mem) MapState();
+    Serial.println(g_map ? "[MAP] on" : "[MAP] off: not enough memory");
   }
   if (g_snap.silent != wasSilent) {
     wasSilent = g_snap.silent;
@@ -208,12 +342,23 @@ void tick(uint32_t now, Settings& s, const NavState& nav) {
     rateMs = now;
     rateN = g_snap.st.sentences;
   }
-  const bool changed = nav.view != lastView || s.camRange != lastRange;
-  if (newRmc || changed || now - lastBuild >= 1000) {
+  const bool page = nav.view == View::Cameras;
+  const bool changed = nav.view != lastView || s.camRange != lastRange || (g_map && night != lastNight);
+  bool frame = false;
+  if (g_map) {
+    if (page && g_snap.fix.valid && !g_snap.silent) frame = mapTick(now, s, changed, newRmc, night, lastBuild);
+    else {                          // start afresh next time: no gliding in from an old place
+      g_map->waiting = false;
+      g_map->motion.reset();
+      g_map->zoom.reset();
+    }
+  }
+  if (frame || newRmc || changed || now - lastBuild >= 1000) {
     lastView = nav.view;
     lastRange = s.camRange;
+    lastNight = night;
     lastBuild = now;
-    buildView(now, s, nav.view == View::Cameras);
+    buildView(now, s, page, night);
   }
 }
 

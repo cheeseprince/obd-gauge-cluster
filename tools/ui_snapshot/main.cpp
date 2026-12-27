@@ -1,10 +1,13 @@
 // Host UI snapshot tool: renders the REAL firmware quad UI (ui.cpp + LVGL)
 // into PPM images — pixel-exact previews of what the 480x320 panel shows.
+#include <cstdlib>
 #include <initializer_list>
 #include <lvgl.h>
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+#include "demo_map.h"
+#include "gps/map_font.h"
 #include "ui.h"
 #include "readouts.h"
 #include "gauge_model.h"
@@ -266,6 +269,39 @@ int main() {
     v.camData = false; snap(View::Cameras, Theme::Day, false, "cameras_nolist.ppm");
     v.fix.valid = false; v.mode = HeadingMode::NorthUp; v.pos[0] = v.when[0] = 0;
     snap(View::Cameras, Theme::Day, false, "cameras_nofix.ppm");
+    // The same page over a street map: invented streets, see demo_map.h.
+    {
+      static DemoMap io;
+      static MapStore store(io, malloc);
+      static LvMapFont font(lv_font_montserrat_14);
+      static MapRenderer rend(store, font, malloc);
+      static uint16_t px[MapRenderer::kW * MapRenderer::kH];
+      static GpsView::Dot dots[GpsView::kMaxDots];
+      static GpsView m;
+      m = GpsView();
+      m.silent = false; m.camData = true; m.rangeLabel = "0.25 mi"; m.mode = HeadingMode::TruckUp;
+      m.fix.valid = true; m.fix.satsUsed = 9;
+      snprintf(m.pos, sizeof m.pos, "%.4f, %.4f", DemoMap::kLat, DemoMap::kLon);
+      snprintf(m.when, sizeof m.when, "Thu 12/17 09:44 EST");
+      MapScene sc; sc.lat = DemoMap::kLat; sc.lon = DemoMap::kLon; sc.headingDeg = 20; sc.mPerPx = 1.6;
+      const CameraHit c[] = {{139, 60, 1}, {232, 316, 1}, {345, 176, 1}};
+      const uint8_t face[] = {20, 165, 175};                 // degrees / 2 each one faces
+      for (size_t i = 0; i < 3; i++) dots[i] = {(float)(c[i].bearingDeg - sc.headingDeg), (float)c[i].distM, 1, {face[i]}};
+      auto mapSnap = [&](size_t n, Theme t, const char* f) {
+        sc.night = t == Theme::Night;
+        if (!rend.draw(sc, px)) { printf("NO MAP DRAWN\n"); exit(1); }
+        m.map = px; m.mapW = MapRenderer::kW; m.mapH = MapRenderer::kH; m.mPerPx = sc.mPerPx; m.mapHeading = (float)sc.headingDeg;
+        m.warp = warpFor(sc, sc, MapRenderer::kW, MapRenderer::kH, 480, 320);
+        m.dots = dots; m.nDots = n; m.n = buildArrows(c, n, sc.headingDeg, m.arrows, GpsView::kMaxArrows);
+        m.seq = ++v.seq + 1000;
+        ui::setGps(&m); nav.view = View::Cameras;
+        ui::render(gs, nav, t, hist, false); lv_refr_now(nullptr); dumpPpm(f);
+      };
+      mapSnap(3, Theme::Day, "cameras_map_day.ppm");
+      mapSnap(3, Theme::Night, "cameras_map_night.ppm");
+      mapSnap(0, Theme::Day, "cameras_map_none.ppm");
+      ui::setGps(&v);
+    }
     // Text as in main.cpp showAskUpdate(): does it fit the status card?
     ui::showStatus("Update the camera list?\n\nYours is from 2026-11-20.\nNeeds WiFi. OBD stops for\na few minutes.\n\n"
                    "press: update   turn: not now", Theme::Day);
@@ -329,7 +365,7 @@ int main() {
     if (ui::alarmShown() || !memcmp(want, fb, sizeof want)) { printf("OLD ALARM STUCK after the link dropped\n"); return 1; }
   }
 
-  printf("wrote %d snapshots\n", readoutPageCount() + 13);
+  printf("wrote %d snapshots\n", readoutPageCount() + 16);
   return 0;
 }
 

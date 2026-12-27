@@ -49,6 +49,7 @@ DIRECT = {
     "cameras.png":      "cameras_day.ppm",
     "touch_settings.png": "touch_menu_day.ppm",
     "touch_clock.png":  "touch_clock_day.ppm",
+    "cameras_map.png":  "cameras_map_day.ppm",
 }
 
 # statusbar_states.png is a composite: five 24px status bands, each with a

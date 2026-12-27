@@ -14,6 +14,7 @@
 #include "camera_pack.h"
 #include "data_slot.h"
 #include "gps_app.h"
+#include "gps_map.h"
 #include "gps_policy.h"
 
 #ifndef CAMERA_URL
@@ -197,6 +198,7 @@ const char* run(esp_http_client_handle_t http, Headers& hd, void (*pump)(const c
     return "Cameras are\nup to date";
   }
 
+  gpsMap::release();                              // the converter needs about 3 MB
   static CameraPacker packer(psram);
   Gunzip gz(packer);
   uint8_t* buf = static_cast<uint8_t*>(malloc(4096));

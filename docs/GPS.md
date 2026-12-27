@@ -11,6 +11,7 @@ cameras. It is optional: with none fitted, the gauge behaves exactly as before.
 | **Time zone and daylight saving** | From your position. Arizona and Hawaii are handled |
 | **Automatic night mode** | Sunrise and sunset for where you are |
 | **Cameras page** | Arrows to known license plate cameras. See [below](#cameras-page) |
+| **Street map** | Behind the arrows, if you put one on the SD card. See [below](#street-map-optional) |
 | **GPS status page** | Menu → **GPS status**: fix, satellites, signal bars, antenna |
 
 Time zones cover the United States and its borders. Elsewhere the gauge keeps the last zone it
@@ -47,6 +48,50 @@ The page and its menu rows appear once a GPS has been detected. Until you have d
 
 Follow the law where you drive, and do not operate the gauge while driving.
 
+## Street map (optional)
+
+With map files on the SD card, the Cameras page shows streets behind the arrows. Each camera is a
+dot where it really is. A see-through wedge shows which way it faces, where that is known. The
+wedge does **not** show how far the camera sees.
+
+![The Cameras page over a street map, with invented streets](images/cameras_map.png)
+
+The map turns with your vehicle and zooms by itself, so that the nearest camera stays in view.
+Without map files, or outside the area they cover, you get the plain arrows.
+
+We do not host map files. You build them for your state from
+[OpenStreetMap](https://www.openstreetmap.org/copyright), on a computer with Linux:
+
+```bash
+sudo apt install gdal-bin python3-gdal curl unzip
+tools/map/build_state.sh delaware
+```
+
+State names are the ones [Geofabrik](https://download.geofabrik.de/north-america/us.html) uses,
+such as `new-jersey`. Then:
+
+1. Format the card as **FAT32**, if it is not already.
+2. Copy the folder `map-work/map` to the top of the card, so that it holds `/map/*.FKM`.
+3. Put the card in the gauge and restart it.
+
+| | Delaware | Delaware and Rhode Island |
+| :--- | :--- | :--- |
+| Download from Geofabrik | 22 MB | 75 MB |
+| Time to build, after the downloads | 24 seconds | 2 min 40 s |
+| Memory | 0.4 GB | 1 GB |
+| Size on the card | 7 MB | 24 MB |
+
+Measured on a desktop computer with the default four workers. The first run also downloads the sea
+and large bays for the whole world, about 900 MB.
+
+- **Near a state line, build both states in one command:** `build_state.sh new-jersey new-york`.
+  One file covers one degree of latitude and longitude. Building the states one after the other
+  would replace the shared files, and leave one side empty.
+- To update the map, delete the `.osm.pbf` files in `map-work` and build again.
+- The gauge shows the map as it was on the day you built it. **It does not give directions.**
+- The SD card log keeps working. Both use the same card.
+
+
 ## What it stores
 
 - **One location**, so that night mode works before the next fix. It is replaced when you have
@@ -81,6 +126,10 @@ details: [`WIRING.md`](WIRING.md#optional-gps).
 - **Antenna: NOT CONNECTED** on the status page: check the antenna plug.
 
 ## Data credit
+
+Street map: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). The credit
+is also on the map. If you pass map files on to others, say where they come from.
+`src/gps/map_store.h` documents the format.
 
 Camera locations: DeFlock volunteers and OpenStreetMap contributors
 ([ODbL](https://opendatacommons.org/licenses/odbl/)), via FlockHopper

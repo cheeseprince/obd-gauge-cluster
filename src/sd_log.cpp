@@ -62,6 +62,31 @@ static LogStatus s_status = LogStatus::NoCard;
 static File      s_file;
 static bool      s_open   = false;
 static uint32_t  s_lastRow = 0;
+static volatile uint32_t s_epoch = 0;
+static volatile bool     s_hasMap = false;
+static SemaphoreHandle_t s_lock = xSemaphoreCreateMutex();
+
+void sdLock()      { xSemaphoreTake(s_lock, portMAX_DELAY); }
+void sdUnlock()    { xSemaphoreGive(s_lock); }
+uint32_t sdEpoch() { return s_epoch; }
+bool sdHasMap()    { return s_hasMap; }
+
+// After every successful mount.
+static void mounted() {
+  s_epoch++;
+  s_hasMap = false;
+  if (!SD.exists("/map")) return;
+  File dir = SD.open("/map");
+  while (dir && !s_hasMap) {
+    File f = dir.openNextFile();
+    if (!f) break;
+    const char* n = f.name();
+    const size_t len = strlen(n);
+    s_hasMap = n[0] != '.' && len > 4 && strcasecmp(n + len - 4, ".FKM") == 0;   // "._" files are macOS leftovers
+    f.close();
+  }
+  if (dir) dir.close();
+}
 
 LogStatus logStatus() { return s_status; }
 
@@ -70,6 +95,7 @@ void sdBegin() {
   if (SD.begin(SD_CS, s_spi, 20000000)) {
     SD.mkdir("/logs");
     s_status = LogStatus::Off;   // card present; On/Off set by logTick per enable
+    mounted();
     Serial.println("[SD] card OK");
   } else {
     s_status = LogStatus::NoCard;
@@ -103,8 +129,8 @@ static void closeFile() {
   if (s_open) { s_file.flush(); s_file.close(); s_open = false; Serial.println("[SD] file closed"); }
 }
 
-void logTick(bool linked, bool enabled, const DateTime& now, bool rtcValid,
-             uint32_t nowMs, const float* v, const bool* valid) {
+static void logTickLocked(bool linked, bool enabled, const DateTime& now, bool rtcValid,
+                          uint32_t nowMs, const float* v, const bool* valid) {
   // NoCard/Err recovery: retry a full remount every 30 s instead of latching until
   // power cycle — covers a card inserted after boot, pulled + reinserted with the
   // key on (the documented way to read logs), and transient write errors on the
@@ -118,6 +144,7 @@ void logTick(bool linked, bool enabled, const DateTime& now, bool rtcValid,
     if (SD.begin(SD_CS, s_spi, 20000000)) {
       SD.mkdir("/logs");
       s_status = LogStatus::Off;
+      mounted();
       Serial.println("[SD] card (re)mounted");
     } else {
       s_status = LogStatus::NoCard;
@@ -133,5 +160,12 @@ void logTick(bool linked, bool enabled, const DateTime& now, bool rtcValid,
   char row[512]; int len = buildDataRow(now, nowMs / 1000, v, valid, row, sizeof row);
   if (s_file.write((const uint8_t*)row, len) != (size_t)len) { closeFile(); s_status = LogStatus::Err; return; }
   s_file.flush();                                         // sync each row (power-loss safety)
+}
+
+void logTick(bool linked, bool enabled, const DateTime& now, bool rtcValid,
+             uint32_t nowMs, const float* v, const bool* valid) {
+  if (xSemaphoreTake(s_lock, 0) != pdTRUE) return;   // the map reader has the card: next pass
+  logTickLocked(linked, enabled, now, rtcValid, nowMs, v, valid);
+  xSemaphoreGive(s_lock);
 }
 #endif
