@@ -6,11 +6,13 @@
 
 #include <lvgl.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
 #include "format.h"
 #include "label_place.h"
+#include "map_warp.h"
 
 namespace {
 
@@ -18,6 +20,9 @@ constexpr int kW = 480, kH = 320;
 constexpr int CX = kW / 2, CY = kH / 2;   // the truck
 constexpr float kShaftStart = 24.0f;      // arrows start just outside the truck
 constexpr float kArrowLen = 114.0f;       // centre to arrowhead tip
+constexpr int kMapArrowW = 10;            // widest arrow over a map
+constexpr int kMaxWedges = 40;            // bounds the drawing time in a dense city
+constexpr size_t kClearDots = 8;          // labels never cover this many of the nearest cameras
 constexpr float kLabelGap = 18.0f;        // tip to label centre
 
 lv_obj_t *g_camScreen = nullptr, *g_camBody = nullptr;
@@ -54,24 +59,36 @@ void text(lv_draw_ctx_t* ctx, const char* s, int x, int y, const lv_font_t* f, l
   lv_draw_label(ctx, &d, &area, s, nullptr);
 }
 
-void rect(lv_draw_ctx_t* ctx, int x, int y, int w, int h, lv_color_t c, int radius = 0, bool outline = false) {
+void rect(lv_draw_ctx_t* ctx, int x, int y, int w, int h, lv_color_t c, int radius = 0, bool outline = false,
+          lv_opa_t opa = LV_OPA_COVER) {
   lv_draw_rect_dsc_t d;
   lv_draw_rect_dsc_init(&d);
   d.radius = radius;
+  d.bg_opa = opa;
   if (outline) { d.bg_opa = LV_OPA_TRANSP; d.border_color = c; d.border_width = 1; }
   else d.bg_color = c;
   lv_area_t a = {(lv_coord_t)x, (lv_coord_t)y, (lv_coord_t)(x + w - 1), (lv_coord_t)(y + h - 1)};
   lv_draw_rect(ctx, &d, &a);
 }
 
-void poly(lv_draw_ctx_t* ctx, const lv_point_t* p, int n, lv_color_t c) {
+void poly(lv_draw_ctx_t* ctx, const lv_point_t* p, int n, lv_color_t c, lv_opa_t opa = LV_OPA_COVER) {
   lv_draw_rect_dsc_t d;
   lv_draw_rect_dsc_init(&d);
   d.bg_color = c;
+  d.bg_opa = opa;
   lv_draw_polygon(ctx, &d, p, n);
 }
 
 lv_point_t pt(float x, float y) { return {(lv_coord_t)lroundf(x), (lv_coord_t)lroundf(y)}; }
+
+// Where an arrow ends, in pixels from the vehicle. On the map it stops just short of
+// its camera's dot. 0 = the camera is so close that the dot alone says it all.
+float arrowTip(const Arrow& a, bool map) {
+  if (!map) return kArrowLen;
+  const float dot = (float)(a.distM / g_v.mPerPx);
+  if (dot - 8 >= kArrowLen) return kArrowLen;
+  return dot - 8 >= kShaftStart + 26 ? dot - 8 : 0;
+}
 
 // Unit vector for a screen angle (0 = up, clockwise).
 void dirFor(double deg, float& dx, float& dy) {
@@ -80,18 +97,18 @@ void dirFor(double deg, float& dx, float& dy) {
   dy = -cosf(r);
 }
 
-void arrow(lv_draw_ctx_t* ctx, const Arrow& a, lv_color_t c) {
+void arrow(lv_draw_ctx_t* ctx, const Arrow& a, float tip, lv_color_t c) {
   float dx, dy;
   dirFor(a.screenDeg, dx, dy);
   const float px = -dy, py = dx;  // perpendicular
   const float w = a.widthPx * 0.5f;
   const float headLen = 18.0f + w, headHalf = w + 8.0f;
   const float s0x = CX + dx * kShaftStart, s0y = CY + dy * kShaftStart;
-  const float s1x = CX + dx * (kArrowLen - headLen), s1y = CY + dy * (kArrowLen - headLen);
+  const float s1x = CX + dx * (tip - headLen), s1y = CY + dy * (tip - headLen);
   const lv_point_t shaft[4] = {pt(s0x + px * w, s0y + py * w), pt(s1x + px * w, s1y + py * w),
                                pt(s1x - px * w, s1y - py * w), pt(s0x - px * w, s0y - py * w)};
   poly(ctx, shaft, 4, c);
-  const lv_point_t head[3] = {pt(CX + dx * kArrowLen, CY + dy * kArrowLen),
+  const lv_point_t head[3] = {pt(CX + dx * tip, CY + dy * tip),
                               pt(s1x + px * headHalf, s1y + py * headHalf),
                               pt(s1x - px * headHalf, s1y - py * headHalf)};
   poly(ctx, head, 3, c);
@@ -108,6 +125,14 @@ void drawCameras(lv_event_t* e) {
   const lv_font_t *big = &lv_font_montserrat_28, *mid = &lv_font_montserrat_20, *small = &lv_font_montserrat_14;
   const bool live = g_v.fix.valid && !g_v.silent;
   char buf[48];
+  const bool map = live && g_v.camData && g_v.map;
+  if (map) {
+    // Straight into LVGL's buffer: one pass over the pixels instead of two.
+    const lv_area_t *b = ctx->buf_area, *c = ctx->clip_area;
+    warpBlit(g_v.warp, g_v.map, g_v.mapW, g_v.mapH,
+             reinterpret_cast<uint16_t*>(ctx->buf) + (c->y1 - b->y1) * (b->x2 - b->x1 + 1) + (c->x1 - b->x1),
+             b->x2 - b->x1 + 1, c->x1, c->y1, c->x2, c->y2);
+  }
 
   // Top corners: orientation and GPS state.
   if (live && g_v.mode == HeadingMode::NorthUp) text(ctx, "NORTH UP", 8, 6, small, warn());
@@ -117,8 +142,13 @@ void drawCameras(lv_event_t* e) {
 
   // Bottom: the credit the data licence (ODbL) asks for, wherever the locations are
   // shown. Right: position above local time.
-  text(ctx, "Cameras: DeFlock and OpenStreetMap", 8, kH - 40, small, dim());
-  text(ctx, "(ODbL), via FlockHopper", 8, kH - 22, small, dim());
+  if (map) {  // keep the texts readable over buildings
+    const int w = std::max(measure(g_v.pos, small).x, measure(g_v.when, small).x) + 10;
+    rect(ctx, kW - w - 3, kH - 41, w, 38, lv_color_black(), 4);
+    rect(ctx, 3, kH - 41, 296, 38, lv_color_black(), 4, false, LV_OPA_60);
+  }
+  text(ctx, map ? "(c) OpenStreetMap. Cameras: DeFlock and" : "Cameras: DeFlock and OpenStreetMap", 8, kH - 40, small, dim());
+  text(ctx, map ? "OpenStreetMap (ODbL), via FlockHopper" : "(ODbL), via FlockHopper", 8, kH - 22, small, dim());
   text(ctx, g_v.pos, kW - 8, kH - 40, small, fg(), kRight);
   text(ctx, g_v.when, kW - 8, kH - 22, small, fg(), kRight);
 
@@ -135,23 +165,70 @@ void drawCameras(lv_event_t* e) {
   if (g_v.n == 0) {
     // "Known": the list is made by volunteers and is not complete.
     snprintf(buf, sizeof buf, "No known cameras within %s", g_v.rangeLabel);
-    text(ctx, buf, CX, CY + 40, mid, good(), kCentre);
+    if (map) {
+      const int w = measure(buf, small).x + 10;
+      rect(ctx, 3, kH - 64, w, 21, lv_color_black(), 4, false, LV_OPA_60);
+      text(ctx, buf, 8, kH - 62, small, good());
+    } else text(ctx, buf, CX, CY + 40, mid, good(), kCentre);
   }
-  for (size_t i = g_v.n; i-- > 0;) arrow(ctx, g_v.arrows[i], i == 0 ? bad() : farArrow());   // nearest on top
+  for (size_t i = g_v.n; i-- > 0;) {                      // nearest on top
+    Arrow ar = g_v.arrows[i];
+    // On the map the dots show how close a camera is; wide arrows would hide the streets.
+    if (map && ar.widthPx > kMapArrowW) ar.widthPx = kMapArrowW;
+    if (const float tip = arrowTip(ar, map)) arrow(ctx, ar, tip, i == 0 ? bad() : farArrow());
+  }
+  if (map) {  // see-through wedges: the way each camera faces (NOT how far it sees)
+    const float len = std::min(44.0f, std::max(18.0f, 30.0f / (float)g_v.mPerPx));
+    int wedges = 0;
+    for (size_t i = 0; i < g_v.nDots && wedges < kMaxWedges; ++i) {
+      const GpsView::Dot& dot = g_v.dots[i];
+      float dx, dy;
+      dirFor(dot.deg, dx, dy);
+      const float r = dot.distM / (float)g_v.mPerPx, x = CX + dx * r, y = CY + dy * r;
+      if (x < 0 || y < 0 || x >= kW || y >= kH) continue;
+      for (int k = 0; k < dot.nDirs; ++k, ++wedges) {
+        lv_point_t p[5] = {pt(x, y)};
+        for (int j = 0; j < 4; ++j) {                    // 50 degrees wide
+          float ax, ay;
+          dirFor(dot.dirs[k] * 2 - g_v.mapHeading - 25 + j * (50.0 / 3), ax, ay);
+          p[j + 1] = pt(x + ax * len, y + ay * len);
+        }
+        poly(ctx, p, 5, i == 0 ? bad() : farArrow(), LV_OPA_50);
+      }
+    }
+  }
+  if (map) {  // each camera where it really is, ringed in black to stand out on roads
+    for (size_t i = g_v.nDots; i-- > 0;) {
+      float dx, dy;
+      dirFor(g_v.dots[i].deg, dx, dy);
+      const float r = g_v.dots[i].distM / (float)g_v.mPerPx;
+      const int x = (int)lroundf(CX + dx * r), y = (int)lroundf(CY + dy * r);
+      if (x < 6 || y < 6 || x > kW - 7 || y > kH - 7) continue;
+      rect(ctx, x - 6, y - 6, 13, 13, lv_color_black(), LV_RADIUS_CIRCLE);
+      rect(ctx, x - 4, y - 4, 9, 9, i == 0 ? bad() : farArrow(), LV_RADIUS_CIRCLE);
+    }
+  }
   truck(ctx);
 
   // Distance labels, nearest first so it gets the best spot.
-  LabelRect placed[2 * GpsView::kMaxArrows + 5] = {};
+  LabelRect placed[2 * GpsView::kMaxArrows + 5 + kClearDots] = {};
   size_t np = 0;
   placed[np++] = {0, 0, 96, 24};                          // NORTH UP
   placed[np++] = {380, 0, 100, 24};                       // GPS n sats
-  placed[np++] = {0, kH - 42, 280, 42};                   // data credit
+  placed[np++] = {0, kH - 42, (int16_t)(map ? 300 : 280), 42};                   // data credit
   placed[np++] = {316, kH - 42, 164, 42};                 // position and time
   placed[np++] = {CX - 14, CY - 24, 28, 44};              // truck
   for (size_t i = 0; i < g_v.n; ++i) {                    // every arrowhead, so labels stay off them
     float dx, dy;
     dirFor(g_v.arrows[i].screenDeg, dx, dy);
-    placed[np++] = {(int16_t)(CX + dx * (kArrowLen - 11) - 11), (int16_t)(CY + dy * (kArrowLen - 11) - 11), 22, 22};
+    if (const float tip = arrowTip(g_v.arrows[i], map))
+      placed[np++] = {(int16_t)(CX + dx * (tip - 11) - 11), (int16_t)(CY + dy * (tip - 11) - 11), 22, 22};
+  }
+  for (size_t i = 0; map && i < g_v.nDots && i < kClearDots; ++i) {  // and the nearest cameras themselves
+    float dx, dy;
+    dirFor(g_v.dots[i].deg, dx, dy);
+    const float r = g_v.dots[i].distM / (float)g_v.mPerPx;
+    if (r < 200) placed[np++] = {(int16_t)(CX + dx * r - 7), (int16_t)(CY + dy * r - 7), 15, 15};
   }
   for (size_t i = 0; i < g_v.n; ++i) {
     const Arrow& a = g_v.arrows[i];
@@ -164,7 +241,9 @@ void drawCameras(lv_event_t* e) {
     const lv_point_t sz = measure(label, mid);
     const int16_t w = (int16_t)(sz.x + 6), h = 20;
     // Clear the arrow tip even when the label is wide and the arrow points sideways.
-    const float reach = kArrowLen + kLabelGap + fabsf(dx) * (w / 2.0f - 12.0f);
+    // Beyond the camera's dot when the arrow stops at one.
+    const float tip = arrowTip(a, map), end = tip == kArrowLen ? tip : std::max(38.0f, (float)(a.distM / g_v.mPerPx) + 8);
+    const float reach = end + kLabelGap + fabsf(dx) * (w / 2.0f - 12.0f);
     const LabelRect want{(int16_t)(CX + dx * reach - w / 2), (int16_t)(CY + dy * reach - h / 2), w, h};
     LabelRect r;
     if (!placeLabel(want, -dx, -dy, placed, np, r)) continue;

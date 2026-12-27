@@ -760,7 +760,7 @@ void loop() {
     }
   }
 
-  gpsApp::tick(now, settings, snap);   // before the theme: it may update the location
+  gpsApp::tick(now, settings, snap, theme == Theme::Night);   // before the theme: it may update the location
 
   // Resolve the active night theme each tick (tri-state: Auto follows the RTC
   // solar calc; Day/Night are pins; Auto with an unset RTC holds steady). This

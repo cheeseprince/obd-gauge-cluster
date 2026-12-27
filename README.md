@@ -148,6 +148,8 @@ adds a page of arrows to known license plate cameras, with the distance to each.
 - **You download the camera list yourself,** over WiFi, from the settings menu. It covers the United
   States, volunteers make it, and it is not complete.
 - **No history of where you drive.** One location is stored, and it is never sent anywhere.
+- A **street map** behind the arrows is optional: you build it for your state and put it on the SD
+  card. See [how](docs/GPS.md#street-map-optional).
 - Without a GPS, nothing changes.
 
 Setup, tested receiver and data credits: [`docs/GPS.md`](docs/GPS.md).

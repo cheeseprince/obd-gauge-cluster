@@ -8,7 +8,8 @@ G = ../../src/gps
 HDR = check.h $(wildcard $(G)/*.h) $(wildcard $(S)/*.h)
 
 TESTS = test_geo test_nmea test_localtime test_tz_db test_gps_extra test_gps_policy test_gauge_integration \
-        test_arrows test_camera_db test_camera_pack test_data_slot test_format test_heading test_label_place
+        test_arrows test_camera_db test_camera_pack test_data_slot test_format test_heading test_label_place \
+        test_map test_map_warp test_motion test_auto_zoom
 SRC_test_geo        = test_geo.cpp $(G)/geo.cpp
 SRC_test_nmea       = test_nmea.cpp $(G)/nmea.cpp $(G)/localtime.cpp
 SRC_test_localtime  = test_localtime.cpp $(G)/localtime.cpp
@@ -25,6 +26,10 @@ SRC_test_data_slot   = test_data_slot.cpp $(G)/data_slot.cpp
 SRC_test_format      = test_format.cpp $(G)/format.cpp
 SRC_test_heading     = test_heading.cpp $(G)/heading.cpp
 SRC_test_label_place = test_label_place.cpp $(G)/label_place.cpp
+SRC_test_map         = test_map.cpp $(G)/map_store.cpp $(G)/map_render.cpp
+SRC_test_map_warp    = test_map_warp.cpp $(G)/map_warp.cpp $(G)/geo.cpp
+SRC_test_motion      = test_motion.cpp $(G)/motion.cpp $(G)/geo.cpp
+SRC_test_auto_zoom   = test_auto_zoom.cpp $(G)/auto_zoom.cpp
 
 all: $(TESTS)
 	@set -e; for t in $(TESTS); do ./$$t; done

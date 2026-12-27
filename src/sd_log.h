@@ -17,6 +17,12 @@ int buildLogPath(const DateTime& now, bool rtcValid, unsigned session, char* out
 
 // --- Device SD I/O (core 0). Defined under ARDUINO; not linked on host. ---
 void      sdBegin();       // init HSPI + SD.begin; status NoCard (no card) or Off (card ok)
+// The card is shared with the map reader (gps/gps_map.cpp). Hold the lock around any
+// SD call. logTick() never waits for it: it skips that pass and tries again 3 ms later.
+void      sdLock();
+void      sdUnlock();
+uint32_t  sdEpoch();       // changes on every successful mount: open files and caches are stale
+bool      sdHasMap();      // the card had a /map/*.FKM file when it was mounted
 LogStatus logStatus();     // current logger state (for the menu)
 // Called each obd cycle: opens a file on link-up (enabled + card), writes a row every
 // 1 s, closes on link-down. `now` = RTC wall-clock (filename + rows), trusted only when

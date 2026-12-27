@@ -34,6 +34,9 @@ The license plate camera list is **not** in the binary. Each device downloads it
 its owner asks. Camera locations: DeFlock volunteers and OpenStreetMap contributors (ODbL), via
 FlockHopper (dontgetflocked.com).
 
+Street maps are **not** in the binary and are not distributed by this project. Users build them from
+OpenStreetMap data (© OpenStreetMap contributors, ODbL) with `tools/map/`.
+
 ## A note on the LGPL-2.1 component
 
 The Arduino core for ESP32 is **LGPL-2.1** and is statically linked into the distributed binary.

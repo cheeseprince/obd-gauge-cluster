@@ -17,6 +17,8 @@ only age badly. Vehicle support moves when a car is available to scan.
   See [`docs/BMW-STATUS.md`](docs/BMW-STATUS.md).
 - **Per-task stack headroom on the VERSION card** — the OTA/TLS path's
   remaining stack is now a measured number rather than an estimate.
+- **Optional GPS** — clock, time zone, known license plate cameras, and a street
+  map you build for your own state. See [`docs/GPS.md`](docs/GPS.md).
 
 ### Now
 - **Major US pickups are now identified by VIN** — Ford F-150/F-250/F-350,
