@@ -1,1 +1,1 @@
-crowpanel_obd v0.5.0 a4400d87e7bee30f52f1768162e3a01ebedfe543a265d9c887135e6afd0b7155 2242368 crowpanel_obd.bin
+crowpanel_obd v0.6.0 b7427252f9d3d482ef26c23b6b615f760b2f8e8389b313baf02f984fe4231881 2283056 crowpanel_obd.bin
