@@ -17,7 +17,7 @@
 # rotting fuzzing toolchain is worse than an unpinned one, exactly as the
 # original comment argued. This image never touches OTA_SIGNING_KEY or any
 # secret; it builds a fuzz target in an isolated job.
-FROM gcr.io/oss-fuzz-base/base-builder:latest@sha256:418fb26ed23f0bd75d002ac0954684ccf2de766d72d3c809ff3f4a5ae2906bfd
+FROM gcr.io/oss-fuzz-base/base-builder:latest@sha256:537cfa3365da273fdf71647f1a3d88da11322020e234e3378a530f9f5ada1b36
 
 COPY . $SRC/obd-gauge-cluster
 COPY .clusterfuzzlite/build.sh $SRC/build.sh
