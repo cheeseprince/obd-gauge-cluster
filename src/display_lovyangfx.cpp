@@ -4,7 +4,7 @@
 //   - ILI9488 480x320 IPS, setRotation(0) = upright landscape (confirmed).
 //   - LVGL draw buffers in PSRAM (full-screen double buffer, like Elecrow's ref).
 //   - Flush via pushImageDMA. Backlight PWM on GPIO38 (Arduino-ESP32 core 3.x ledc).
-//   - No touch: this board's input is the Modulino encoder.
+//   - Touch is not handled here: see touch_input.h.
 #include <Arduino.h>
 #include <lvgl.h>
 #include "display.h"
@@ -58,7 +58,7 @@ void begin() {
   ddrv.flush_cb = flush_cb;
   ddrv.draw_buf = &draw_buf;
   lv_disp_drv_register(&ddrv);
-  // No touch indev — navigation is the Modulino encoder (encoder_input.cpp).
+  // No LVGL input device: knob and touch are read in encoder_input.cpp.
 }
 
 void setBacklight(uint8_t pct) {
@@ -67,9 +67,6 @@ void setBacklight(uint8_t pct) {
 }
 
 void tick() { lv_timer_handler(); }
-
-// No touch hardware on this board — report "not pressed".
-bool touch(int16_t* x, int16_t* y) { *x = 0; *y = 0; return false; }
 
 
 }  // namespace display

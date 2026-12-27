@@ -2,7 +2,7 @@
 // CrowPanel Advance 3.5" (ESP32-S3) — ILI9488 480x320 IPS on SPI2_HOST.
 // Pins/config lifted from Elecrow's reference LovyanGFX_Driver.h, validated on
 // hardware (crowpanel_bringup). Upright landscape = setRotation(0). Touch
-// (GT911) omitted — input is the Modulino I2C encoder.
+// (GT911) is left out here: touch_input.cpp reads it on the core that owns the bus.
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 

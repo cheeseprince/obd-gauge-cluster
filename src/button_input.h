@@ -5,8 +5,9 @@
 //
 // The name is historical: this was the PCF8574 button-expander driver on the
 // retired Elecrow board. It is now the INTERFACE that navigation input
-// implements, and the one implementation that ships is the Modulino rotary
-// encoder (encoder_input.cpp) on the CrowPanel Advance. The namespace is kept
+// implements, and the one implementation that ships is encoder_input.cpp: the
+// Modulino rotary encoder on the CrowPanel Advance, or its touch panel if there is
+// no encoder. The namespace is kept
 // as buttonInput:: because main.cpp and the UI call through it; renaming it
 // would churn several files to no functional end.
 //
@@ -37,8 +38,11 @@ void requestRtcSet(const DateTime& t);
 // Same, but wait for the result (up to 1 s). True if written and read back.
 bool setRtcAndWait(const DateTime& t);
 
-// Returns true if an input device was detected during begin().
+// Returns true if the knob was detected during begin().
 bool present();
+
+// Returns true if there is no knob and the touch panel is used instead. Fixed at begin().
+bool touchMode();
 
 // Cross-core spinlock guarding the shared NavState. The render core brackets its
 // NavState reads/writes (snapshot, touch tap-select) with these.

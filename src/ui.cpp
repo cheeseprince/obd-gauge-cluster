@@ -35,10 +35,9 @@ static lv_color_t zoneColor(Zone z, Theme t) {
                default:          return lv_color_hex(0xFF3030); }
 }
 
-// Note: navigation is driven by the app's own tap/swipe detection (see main.cpp,
-// using display::touch()), NOT by LVGL's gesture/click events — those proved
-// unreliable on this resistive panel (missed swipes, wrong-cell clicks). The UI
-// here is purely a passive renderer of GaugeSet + NavState.
+// Note: navigation is driven by the app's own knob and touch handling
+// (encoder_input.cpp), NOT by LVGL's events. The UI here is purely a passive
+// renderer of GaugeSet + NavState.
 
 // --- Status overlay: a full-screen label on lv_layer_top() shown while the OBD
 // link is not yet up ("Connecting to OBD..." / "Scanning... see console").
