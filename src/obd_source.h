@@ -22,7 +22,8 @@ struct ConnStatus {
 const char* connPhaseName(ConnPhase p);
 
 // Build the 4-line connecting overlay text into out. now = current millis().
-void formatConnStatus(const ConnStatus& cs, uint32_t now, char* out, int outSize);
+void formatConnStatus(const ConnStatus& cs, uint32_t now, char* out, int outSize,
+                      const char* hint = "hold knob for settings");
 
 struct ObdReadings {
   float    v[STAT_COUNT] = {0};

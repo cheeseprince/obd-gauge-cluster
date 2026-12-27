@@ -924,7 +924,10 @@ void loop() {
     } else {
 #if defined(BLE_OBD)
       char status[256];
-      formatConnStatus(g_obd.connStatus(), now, status, sizeof status);
+      if (buttonInput::touchMode())
+        formatConnStatus(g_obd.connStatus(), now, status, sizeof status, "press and hold for settings");
+      else
+        formatConnStatus(g_obd.connStatus(), now, status, sizeof status);
       { extern volatile char g_bleStep[48]; extern char g_bleScan[240];  // BRING-UP: step + devices seen
         size_t l = strlen(status);
         snprintf(status + l, sizeof status - l, "\n[%s]\n%s", (const char*)g_bleStep, g_bleScan); }

@@ -11,14 +11,14 @@ const char* connPhaseName(ConnPhase p) {
   }
 }
 
-void formatConnStatus(const ConnStatus& cs, uint32_t now, char* out, int outSize) {
+void formatConnStatus(const ConnStatus& cs, uint32_t now, char* out, int outSize, const char* hint) {
   const char* title = (cs.phase == ConnPhase::Scanning) ? "Scanning..."
                                                         : "Connecting to OBD...";
   const char* who   = (cs.addr && cs.addr[0]) ? cs.addr : "no saved adapter";
   uint32_t elapsed  = (now >= cs.sinceMs) ? (now - cs.sinceMs) / 1000u : 0u;
   // ASCII only — LVGL Montserrat lacks middle-dot / arrow glyphs.
   snprintf(out, outSize,
-           "%s\n%s\nPhase: %s   Attempt %u - %us\nhold knob for settings",
+           "%s\n%s\nPhase: %s   Attempt %u - %us\n%s",
            title, who, connPhaseName(cs.phase),
-           (unsigned)cs.attempts, (unsigned)elapsed);
+           (unsigned)cs.attempts, (unsigned)elapsed, hint);
 }
