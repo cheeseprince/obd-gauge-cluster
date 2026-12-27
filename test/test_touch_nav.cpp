@@ -230,6 +230,51 @@ int main() {
   }
 
 
+  // --- With a knob: the pages are locked unless "Touch" says all pages. The settings are not.
+  for (View v : all) {
+    const bool page = v == View::Quad || v == View::Focus || v == View::Cameras;
+    for (Gesture g : {Gesture::Tap, Gesture::Hold, Gesture::SwipeLeft, Gesture::SwipeRight}) {
+      NavState s; s.view = v;
+      const TouchResult r = touchApply(s, {g, 100, 100}, false, kVehicles, Cover::None, true);
+      if (page) check(nothing(r) && s.view == v && s.quadPage == 0 && s.focus == NavState().focus, "locked: brushing a page does nothing");
+    }
+    NavState s; s.view = v;
+    check(touchApply(s, {Gesture::Tap, 100, 100}, true, kVehicles, Cover::None, true).ackAlarm, "locked: a tap still dismisses an alarm");
+    check(touchApply(s, {Gesture::Tap, 100, 100}, false, kVehicles, Cover::Card, true).closeCard, "locked: and closes a card");
+  }
+  {
+    NavState s; s.view = View::Menu;
+    MenuState m; m.sel = (uint8_t)menuVisibleAt(0);
+    check(touchApply(s, {Gesture::Tap, 100, 60}, false, kVehicles, Cover::None, true).action == menuActivate(m), "locked: the settings work by touch");
+  }
+
+  // --- Knob and finger on the same list.
+  {
+    NavState s; s.view = View::Menu;
+    tap(s, tl::kDown);
+    check(menuVisibleAt(s.menuTop) == (MenuItem)s.menu.sel, "scrolling takes the knob's row along");
+    s.menu.sel = (uint8_t)menuVisibleAt(8);
+    tap(s, tl::kUp);
+    check(menuVisibleAt(5) == (MenuItem)s.menu.sel, "and upwards to the last row shown");
+    s.menu.sel = (uint8_t)menuVisibleAt(3);
+    tap(s, tl::kUp);
+    check(menuVisibleAt(3) == (MenuItem)s.menu.sel, "a row that stays in view stays chosen");
+    check(listFollow(0, 5) == 0 && listFollow(0, 6) == 1 && listFollow(4, 3) == 3 && listFollow(4, 9) == 4, "the list follows the knob, no further than needed");
+    check(listFollow(0, 18) == 13 && listFollow(13, 0) == 0, "also when the knob wraps round");
+  }
+
+  // --- The knob may only change what can be seen.
+  for (View v : all) {
+    const bool page = v == View::Quad || v == View::Focus || v == View::Cameras;
+    for (bool press : {false, true}) {
+      check(knobUse(v, false, Cover::None, press) == KnobUse::Normal, "knob: normal use");
+      check(knobUse(v, false, Cover::Status, press) == KnobUse::Normal, "knob: works while connecting");
+      check(knobUse(v, false, Cover::Card, press) == (press ? KnobUse::CloseCard : KnobUse::Nothing), "knob: a press closes a card");
+      check(knobUse(v, true, Cover::None, press) == (page ? KnobUse::Normal : press ? KnobUse::AckAlarm : KnobUse::Nothing),
+            "knob: an alarm over the settings is dismissed first");
+    }
+  }
+
   // --- What counts as a different screen.
   {
     menuSetGps(false);

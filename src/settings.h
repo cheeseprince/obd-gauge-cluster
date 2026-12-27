@@ -42,6 +42,7 @@ struct Settings {
   float tankGal = 0.0f;                // NVS "tankgal"
   char  tankVeh[24] = "";              // NVS "tankveh"
   bool  geoAuto = true;                // NVS "geoauto". With a GPS: location from it (true) or the typed-in one
+  bool  touchPages = false;            // NVS "touchpg". With a knob: touch on the gauge pages too, not only in the settings
   uint8_t camRange = 1;                // NVS "camrng". Camera range: index into gps_policy.h (0.25 mi)
 };
 

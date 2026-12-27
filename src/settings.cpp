@@ -75,6 +75,7 @@ void loadSettings(Settings& s) {
   s.geo.dst       = p.getUChar("geodst", 1) != 0;
   s.geoAuto       = p.getUChar("geoauto", 1) != 0;
   s.camRange      = p.getUChar("camrng", 1);
+  s.touchPages    = p.getUChar("touchpg", 0) != 0;
   String vk = p.getString("vehkey", "");
   strncpy(s.vehicleKey, vk.c_str(), sizeof s.vehicleKey - 1);
   s.vehicleKey[sizeof s.vehicleKey - 1] = '\0';
@@ -107,6 +108,7 @@ void saveSettings(const Settings& s) {
   p.putUChar("geodst", s.geo.dst ? 1 : 0);
   p.putUChar("geoauto", s.geoAuto ? 1 : 0);
   p.putUChar("camrng", s.camRange);
+  p.putUChar("touchpg", s.touchPages ? 1 : 0);
   p.putString("vehkey", s.vehicleKey);
   p.putUChar("vehauto", s.vehicleAuto ? 1 : 0);
   p.putString("detname", s.detectedName);

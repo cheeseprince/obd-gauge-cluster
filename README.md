@@ -132,8 +132,10 @@ It is the same firmware.
 | ![Settings by touch, with large rows](docs/images/touch_settings.png) | ![Setting the clock by touch](docs/images/touch_clock.png) |
 
 **The knob is better while driving:** you can use it without looking, and a touchscreen you can not.
-Leaving it out saves two parts. With a knob connected, touch is off, so brushing the screen changes
-nothing.
+Leaving it out saves two parts.
+
+**With a knob you have both in the settings:** turn or tap. On the gauge pages touch is off, so
+brushing the screen changes nothing. **Settings → Touch** turns it on there too.
 
 ### With an optional GPS
 

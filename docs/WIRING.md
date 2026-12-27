@@ -27,7 +27,7 @@ both ride the same I²C bus; no extra wires.
 
 > **I²C bus note:** the knob shares the GPIO 15/16 bus with the on-board RTC (0x51) and the
 > capacitive touch controller (0x14 on the V1.4 board). The Modulino answers at a different address (0x3A),
-> so there is no conflict. The touch controller is only read when no knob is found.
+> so there is no conflict.
 > This bus is not thread-safe in firmware — all I²C access runs on
 > the input task.
 

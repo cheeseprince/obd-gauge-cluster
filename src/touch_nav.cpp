@@ -35,9 +35,10 @@ int stepper(const TouchEvent& e) {
   return tl::kPlus.has(e.x, e.y) ? +1 : tl::kMinus.has(e.x, e.y) ? -1 : 0;
 }
 
+bool isPage(View v) { return v == View::Quad || v == View::Focus || v == View::Cameras; }
+
 void openSettings(NavState& s) {
   menuReset(s.menu);
-  s.menuTop = 0;
   nav::openMenu(s);
 }
 
@@ -53,13 +54,14 @@ uint32_t touchScreen(const NavState& s, bool alarmShown, Cover cover) {
 }
 static_assert((int)MenuItem::COUNT < 32, "touchScreen() keeps 5 bits for a menu item");
 
-TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int vehicleRows, Cover cover) {
+TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int vehicleRows, Cover cover, bool pagesLocked) {
   TouchResult r;
   if (e.g == Gesture::None) return r;
   const bool tap = e.g == Gesture::Tap;
   if (alarmShown) { r.ackAlarm = tap; return r; }
   if (cover == Cover::Card) { r.closeCard = tap; return r; }
   if (cover == Cover::Status && (s.view == View::Quad || s.view == View::Focus) && e.g != Gesture::Hold) return r;
+  if (pagesLocked && isPage(s.view)) return r;
   const bool left = tap && tl::kLeftBtn.has(e.x, e.y), right = tap && tl::kRightBtn.has(e.x, e.y);
   const bool close = tap && tl::kClose.has(e.x, e.y);
 
@@ -89,7 +91,13 @@ TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int ve
       }
       const int n = menuVisibleCount();
       if (close) { nav::closeMenu(s); break; }
-      if (listScroll(e, s.menuTop, n)) break;
+      if (listScroll(e, s.menuTop, n)) {                // the knob's row comes along
+        int cur = 0;
+        while (cur < n - 1 && menuVisibleAt(cur) != (MenuItem)s.menu.sel) cur++;
+        cur = std::min(std::max(cur, (int)s.menuTop), std::min(s.menuTop + tl::kRows, n) - 1);
+        s.menu.sel = (uint8_t)menuVisibleAt(cur);
+        break;
+      }
       const int i = listTap(e, s.menuTop, n);
       if (i >= 0) { s.menu.sel = (uint8_t)menuVisibleAt(i); r.action = menuActivate(s.menu); }
       break;
@@ -138,4 +146,17 @@ TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int ve
       break;
   }
   return r;
+}
+
+KnobUse knobUse(View v, bool alarmShown, Cover cover, bool pressed) {
+  // On the pages an alarm is handled by the caller, as before: turning still works.
+  if (alarmShown && !isPage(v)) return pressed ? KnobUse::AckAlarm : KnobUse::Nothing;
+  if (cover == Cover::Card) return pressed ? KnobUse::CloseCard : KnobUse::Nothing;
+  return KnobUse::Normal;
+}
+
+int listFollow(int top, int cursor) {
+  if (cursor < top) return cursor;
+  if (cursor >= top + tl::kRows) return cursor - tl::kRows + 1;
+  return top;
 }

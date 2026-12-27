@@ -13,8 +13,8 @@ struct NavState {
   bool menuFromCameras = false; // the menu was opened on the Cameras page: close back to it
   DateTime editDt{2026,1,1,0,0,0};   // time-set editor working value (View::TimeSet)
   uint8_t  editField = 0;            // 0=y 1=mon 2=d 3=h 4=min
-  uint8_t  menuTop = 0;               // touch: first settings row on the screen
-  uint8_t  listTop = 0;               // touch: the same for the vehicle and tank lists
+  uint8_t  menuTop = 0;               // first settings row on the screen
+  uint8_t  listTop = 0;               // the same for the vehicle and tank lists
   uint8_t  vehSel = 0;                // cursor in the vehicle-pick list (View::VehiclePick)
   TankPickState tank;                 // fuel-tank capacity picker (View::TankPick)
   DateTime rtcNow{2026,1,1,0,0,0};   // cached clock for display (core 0 -> core 1)

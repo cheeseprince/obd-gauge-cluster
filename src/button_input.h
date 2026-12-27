@@ -41,11 +41,14 @@ bool setRtcAndWait(const DateTime& t);
 // Returns true if the knob was detected during begin().
 bool present();
 
-// Returns true if there is no knob and the touch panel is used instead. Fixed at begin().
-bool touchMode();
+// Returns true if the touch panel answered. Fixed at begin().
+bool touchFound();
 
-// Touch: a card (start-up picture, Version, a WiFi flow) covers the whole screen, so
-// nothing under it may be pressed. Set by core 1. A tap on it is reported once.
+// With a knob, touch works in the settings only, unless this is on. Without one, always.
+void setTouchPages(bool on);
+
+// A card (start-up picture, Version, a WiFi flow) covers the whole screen, so
+// nothing under it may be pressed. Set by core 1. A tap or a press on it is reported once.
 void setCard(bool shown);
 bool consumeCardTap();
 

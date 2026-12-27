@@ -107,7 +107,11 @@ void menuSetCaps(bool hasRtc, bool hasSdLog, bool hasOta) {
 static volatile bool g_hasGps = false;   // set by core 1, read by the core-0 input task
 void menuSetGps(bool seen) { g_hasGps = seen; }
 
+static bool g_knobAndTouch = false;      // set once, at start-up
+void menuSetTouch(bool knobAndTouch) { g_knobAndTouch = knobAndTouch; }
+
 bool menuItemVisible(MenuItem it) {
+  if (it == MenuItem::TouchPages) return g_knobAndTouch;
   if (it == MenuItem::SetTime) return g_hasRtc;
   if (it == MenuItem::Logging) return g_hasSd;
   if (it == MenuItem::Location || it == MenuItem::Cameras || it == MenuItem::CameraRange) return g_hasGps;
@@ -161,6 +165,7 @@ MenuAction menuActivate(MenuState& m) {
     case MenuItem::NightMode:  m.armed = MenuItem::COUNT; return MenuAction::ToggleNight;
     case MenuItem::Brightness: m.armed = MenuItem::COUNT; return MenuAction::CycleBrightness;
     case MenuItem::Units:      m.armed = MenuItem::COUNT; return MenuAction::ToggleUnits;
+    case MenuItem::TouchPages: m.armed = MenuItem::COUNT; return MenuAction::ToggleTouchPages;
     case MenuItem::FuelTank:   m.armed = MenuItem::COUNT; return MenuAction::OpenTankPick;
     case MenuItem::SetTime:    m.armed = MenuItem::COUNT; return MenuAction::OpenTimeSet;
     case MenuItem::Cameras:    m.armed = MenuItem::COUNT; return MenuAction::OpenCameras;
