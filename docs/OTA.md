@@ -76,6 +76,37 @@ already up to date, bin fetch failed, size/hash mismatch, flash error — return
 touching the currently-running slot.** The device either boots the verified new image or
 keeps running exactly what it was already running; there is no partially-applied state.
 
+## Update from a file
+
+For a vehicle with no WiFi in reach. Nothing on the gauge's side is online.
+
+1. On your phone or laptop, download **`crowpanel_obd.gfw`** from the
+   [Releases page](https://github.com/cheeseprince/obd-gauge-cluster/releases). Releases before the
+   first one with this page do not have it.
+2. On the gauge, choose **Update from file**. It makes its own WiFi network and shows the name, the
+   password and an address. OBD readings stop until it restarts.
+3. Join that network, open the address, choose the file and press **Install**. The gauge's screen
+   does not change while the file is sent.
+4. Keep the gauge powered for at least 30 seconds after it restarts (see
+   [If a new version crashes](#if-a-new-version-crashes)).
+
+The page closes after 10 minutes, or with **Cancel**. The gauge then restarts with its old version.
+
+| | Check update | Update from file |
+| :--- | :--- | :--- |
+| Needs internet at the gauge | Yes | No |
+| File | `crowpanel_obd.bin`, listed in the signed manifest | `crowpanel_obd.gfw`: the same image with its own signature behind it |
+| Signed with | The release key | The same release key |
+| Older releases | Refused | **Accepted** |
+
+Older releases are refused over the air so that nobody on the network can push a gauge back to one.
+A file is chosen by someone at the gauge, who has opened the menu and read the password from its
+screen. It is also a way back from a bad release.
+
+A file that is unsigned, signed with another key, changed or cut short is never started: the new slot
+is only selected after the signature over the whole image has been checked (`src/fw_upload.cpp`). A
+fork needs its own key for this too: see [Signing](#signing).
+
 ## Signing
 
 | Piece | Where it lives | Fact | Source |
@@ -171,6 +202,7 @@ Steps 4–7 put **six** files on both surfaces, not three:
 | Asset | What it is |
 | :--- | :--- |
 | `crowpanel_obd.bin` | The firmware image |
+| `crowpanel_obd.gfw` | The same image with its signature, for [Update from a file](#update-from-a-file) |
 | `manifest.txt` | Version, SHA-256, size — what the device reads to decide whether to update |
 | `manifest.sig` | Signature over the manifest; the device's trust anchor |
 | `crowpanel_obd.bin.cdx.json` | CycloneDX SBOM |

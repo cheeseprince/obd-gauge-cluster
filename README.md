@@ -345,6 +345,10 @@ ship together and are selected at runtime by VIN. Signing, anti-rollback, hostin
 a fork, and **cutting and verifying a release (maintainers)**:
 [`docs/OTA.md`](docs/OTA.md#cutting-a-release).
 
+**No WiFi where you park?** Download the release's `.gfw` file to your phone and use **Update from
+file**: the gauge makes its own network to receive it. See
+[`docs/OTA.md`](docs/OTA.md#update-from-a-file).
+
 ## Port your vehicle
 
 The firmware, transport, UI, logging and OTA are vehicle-agnostic; the only per-vehicle part is

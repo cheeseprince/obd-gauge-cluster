@@ -21,6 +21,7 @@
 #include "board_caps.h"
 #include "ota_portal.h"
 #include "ota_update.h"
+#include "fw_upload.h"
 #include "fw_git.h"
 #include "boot_banner.h"
 #include "vehicle_active.h"
@@ -574,6 +575,7 @@ void loop() {
 #if HAS_OTA
     case MenuAction::OpenWifiSetup:
     case MenuAction::UpdateCameras:
+    case MenuAction::UpdateFile:
     case MenuAction::CheckUpdate: {
       // These flows run BLOCKING here on core 1 (they own the screen anyway)
       // with the OBD task idled so nothing else touches the WiFi radio. The
@@ -601,6 +603,8 @@ void loop() {
         otaPortalRun(pump);
       } else if (menuAct == MenuAction::UpdateCameras) {
         cameraUpdate(pump);
+      } else if (menuAct == MenuAction::UpdateFile) {
+        fwUploadRun(pump);
       } else {
         // otaCheckUpdate() reboots itself internally on SUCCESS (and calls
         // otaPersistStackMins() there before doing so — see that function's
@@ -609,7 +613,7 @@ void loop() {
         otaCheckUpdate(pump, settings.geo);
       }
       Serial.println("[OTA] flow done — restarting");
-      // Reached for OpenWifiSetup and UpdateCameras always, and for CheckUpdate on every exit
+      // Reached for OpenWifiSetup, UpdateCameras and UpdateFile always, and for CheckUpdate on every exit
       // except the internal-restart SUCCESS path (see above) — so this is
       // the one-and-only persist call for those paths, same helper the
       // success path uses.

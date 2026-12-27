@@ -6,6 +6,7 @@ test/test_*
 !test/test_*.cpp
 !test/test_*.h
 !test/test_*.sh
+!test/test_*.py
 test/gps/test_*
 !test/gps/test_*.cpp
 # Built fuzz binaries (fuzz_obd, fuzz_obd_harness). Glob + negation so a new

@@ -158,6 +158,13 @@ jobs:
             echo "::error::refuse this release. Check that the secret matches."
             exit 1
           fi
+          # The same release as ONE file, for the gauge's "Update from file" page: the
+          # image with its own signature behind it. Kept out of out/, which is what
+          # gh-pages serves: gauges updating over the air never fetch it.
+          mkdir -p file
+          openssl dgst -sha256 -sign "$TMPD/otakey.pem" -out file/image.sig out/crowpanel_obd.bin
+          openssl dgst -sha256 -verify "$TMPD/otapub.pem" -signature file/image.sig out/crowpanel_obd.bin
+          python3 tools/make_gfw.py out/crowpanel_obd.bin file/image.sig file/crowpanel_obd.gfw
       - name: Generate SBOM
         # Runs on dry runs TOO, deliberately. This was previously tag-only, so a
         # workflow_dispatch rehearsal skipped it and the first time it ever ran
@@ -293,7 +300,7 @@ jobs:
           # require their notices to accompany a redistribution in binary form,
           # and a Release asset IS such a redistribution. If the file is missing
           # this step should fail rather than publish a binary without it.
-          ASSETS="out/crowpanel_obd.bin out/manifest.txt out/manifest.sig out/crowpanel_obd.bin.intoto.jsonl out/crowpanel_obd.bin.cdx.json out/THIRD-PARTY-NOTICES.md"
+          ASSETS="out/crowpanel_obd.bin file/crowpanel_obd.gfw out/manifest.txt out/manifest.sig out/crowpanel_obd.bin.intoto.jsonl out/crowpanel_obd.bin.cdx.json out/THIRD-PARTY-NOTICES.md"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $ASSETS --clobber --repo "$GITHUB_REPOSITORY"
           else
