@@ -91,9 +91,7 @@ vehicles ship fewer and different pages; see [Vehicles it works on](#vehicles-it
 
 Press the knob to zoom one tile, with a rolling trend graph coloured by alarm zone — a
 **5-minute** window. The theme follows
-sunrise and sunset from the on-board clock; units switch imperial/metric. An optional [GPS](docs/GPS.md)
-sets the clock, time zone and location by itself, can point to known license plate cameras, and
-keeps no history of where you drive.
+sunrise and sunset from the on-board clock; units switch imperial/metric.
 
 | Focus view | Night theme | Metric |
 | :---: | :---: | :---: |
@@ -115,6 +113,23 @@ SD-logging indicator.
 Everything logs to a microSD card at 1 Hz. **Full detail** — every tile, the alarm model, the
 status-bar states: [`docs/DISPLAY.md`](docs/DISPLAY.md). **The layout is editable** (one table
 in the vehicle profile): [`docs/CUSTOMIZING-VIEWS.md`](docs/CUSTOMIZING-VIEWS.md).
+
+### With an optional GPS
+
+Plug in a GPS receiver and the gauge sets its own clock, time zone and night mode location. It also
+adds a page of arrows to known license plate cameras, with the distance to each.
+
+| Cameras page | GPS status |
+| :---: | :---: |
+| ![Arrows to nearby license plate cameras, with distances](docs/images/cameras.png) | ![GPS fix, satellites and signal bars](docs/images/gps_status.png) |
+| The nearest camera is red. Up is the front of your vehicle | Fix, position, satellites and antenna |
+
+- **You download the camera list yourself,** over WiFi, from the settings menu. It covers the United
+  States, volunteers make it, and it is not complete.
+- **No history of where you drive.** One location is stored, and it is never sent anywhere.
+- Without a GPS, nothing changes.
+
+Setup, tested receiver and data credits: [`docs/GPS.md`](docs/GPS.md).
 
 ## Vehicles it works on
 
@@ -184,6 +199,7 @@ detail and how VIN selection works:** [`docs/VEHICLES.md`](docs/VEHICLES.md).
 | Encoder cable | [SparkFun Qwiic-to-Grove cable](https://www.sparkfun.com/qwiic-cable-grove-adapter-100mm.html) (the board is Grove, the encoder is Qwiic) |
 | Storage | A microSD card (FAT32) for logging — the slot is on-board |
 | OBD adapter | A **BLE** ELM327 — see [Adapters](docs/ADAPTERS.md) |
+| GPS *(optional)* | Seeed Studio [Grove GPS (Air530Z)](https://wiki.seeedstudio.com/Grove-GPS-Air530/) and a standard Grove cable — see [GPS](docs/GPS.md) |
 | Power | Vehicle USB (switched 5 V) → board USB-C |
 
 **Assembly is one cable.** The panel has a **Grove** I²C plug and the knob has a **Qwiic** plug,
@@ -191,6 +207,10 @@ so the SparkFun adapter cable bridges them. Everything else is on-board or plug-
 [`docs/WIRING.md`](docs/WIRING.md).
 
 ![Wiring: one I²C cable, panel to knob](docs/images/wiring.png)
+
+The optional GPS adds a second cable:
+
+![Wiring with the optional GPS: knob on the I²C-OUT port, GPS on the UART port](docs/images/wiring_gps.png)
 
 **Case** — three printed parts plus **8× M3 heat-set inserts** (4 mm long, 5 mm OD) and
 **4× M3×10 + 4× M3×6 screws**. STLs, print settings and photos:
@@ -410,7 +430,8 @@ Repository layout and the contribution workflow are in
 | [`docs/ADAPTERS.md`](docs/ADAPTERS.md) | Adapter compatibility, GATT profiles, reporting a working adapter |
 | [`docs/OTA.md`](docs/OTA.md) | Update mechanics, signing, release pipeline, hosting a fork |
 | [`docs/HARDWARE.md`](docs/HARDWARE.md) | Why this board and this input, and what was tried first |
-| [`docs/WIRING.md`](docs/WIRING.md) | The one I²C cable, and what is on-board |
+| [`docs/WIRING.md`](docs/WIRING.md) | The one I²C cable, the optional GPS, and what is on-board |
+| [`docs/GPS.md`](docs/GPS.md) | The optional GPS: clock, Cameras page, what it stores, tested receiver |
 | [`docs/CUSTOMIZING-VIEWS.md`](docs/CUSTOMIZING-VIEWS.md) | Rearranging the tiles and pages |
 | [`docs/PORTING-LESSONS.md`](docs/PORTING-LESSONS.md) | The method for mapping a new vehicle, and the traps |
 | [`docs/SIERRA-GATE-RUNBOOK.md`](docs/SIERRA-GATE-RUNBOOK.md) | A worked example of the discovery method |
