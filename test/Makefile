@@ -89,6 +89,9 @@ SRC_BRANK = test_ble_rank.cpp ../src/ble_rank.cpp
 BIN_PSEM  = test_portal_semver
 SRC_PSEM  = test_portal_semver.cpp
 
+BIN_TLOG  = test_touch_logic
+SRC_TLOG  = test_touch_logic.cpp ../src/touch_logic.cpp
+
 BIN_RING  = test_byte_ring
 SRC_RING  = test_byte_ring.cpp ../src/byte_ring.cpp
 
@@ -142,7 +145,7 @@ BIN_LFUZZ = fuzz_obd_harness
 SRC_LFUZZ = fuzz_obd_libfuzzer.cpp fuzz_obd_driver.cpp ../src/obd_parse.cpp ../src/readouts.cpp ../src/vehicles/gm_sierra_lz0.cpp ../src/pid_decode.cpp ../src/gauge_model.cpp ../src/vehicle_active.cpp
 
 .PHONY: test clean fuzz test-ota-sign
-test: $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(BIN_HIST) $(BIN_SCHED) $(BIN_RDT) $(BIN_HOLD) $(BIN_ENC) $(BIN_RING) $(BIN_ECON) $(BIN_ACK) $(BIN_LAYOUT) $(BIN_SET) $(BIN_MENU) $(BIN_CONN) $(BIN_RTC) $(BIN_SDLOG) $(BIN_SOLAR) $(BIN_CREDS) $(BIN_OTAC) $(BIN_PROF) $(BIN_ADDR) $(BIN_OQ) $(BIN_PROFB) $(BIN_PROFG) $(BIN_PROFA) $(BIN_PROFJ) $(BIN_PROFN) $(BIN_PROFF) $(BIN_PROFFX) $(BIN_VREG) $(BIN_NTP) $(BIN_BRANK) $(BIN_PSEM) $(BIN_VIN) $(BIN_FUZZ) $(BIN_LFUZZ) $(BIN_BOOT) $(BIN_SWATCH) $(BIN_WDTHB)
+test: $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(BIN_HIST) $(BIN_SCHED) $(BIN_RDT) $(BIN_HOLD) $(BIN_ENC) $(BIN_TLOG) $(BIN_RING) $(BIN_ECON) $(BIN_ACK) $(BIN_LAYOUT) $(BIN_SET) $(BIN_MENU) $(BIN_CONN) $(BIN_RTC) $(BIN_SDLOG) $(BIN_SOLAR) $(BIN_CREDS) $(BIN_OTAC) $(BIN_PROF) $(BIN_ADDR) $(BIN_OQ) $(BIN_PROFB) $(BIN_PROFG) $(BIN_PROFA) $(BIN_PROFJ) $(BIN_PROFN) $(BIN_PROFF) $(BIN_PROFFX) $(BIN_VREG) $(BIN_NTP) $(BIN_BRANK) $(BIN_PSEM) $(BIN_VIN) $(BIN_FUZZ) $(BIN_LFUZZ) $(BIN_BOOT) $(BIN_SWATCH) $(BIN_WDTHB)
 	./$(BIN_PID)
 	./$(BIN_PARSE)
 	./$(BIN_GAUGE)
@@ -154,6 +157,7 @@ test: $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(B
 	./$(BIN_RDT)
 	./$(BIN_HOLD)
 	./$(BIN_ENC)
+	./$(BIN_TLOG)
 	./$(BIN_RING)
 	./$(BIN_ECON)
 	./$(BIN_ACK)
@@ -212,6 +216,9 @@ $(BIN_NTP): $(SRC_NTP) ../src/ntp_time.h ../src/solar.h ../src/rtc.h
 
 $(BIN_SDLOG): $(SRC_SDLOG) ../src/sd_log.h ../src/rtc.h ../src/readouts.h
 	$(CXX) $(CXXFLAGS) $(SRC_SDLOG) -o $(BIN_SDLOG)
+
+$(BIN_TLOG): $(SRC_TLOG) ../src/touch_logic.h
+	$(CXX) $(CXXFLAGS) $(SRC_TLOG) -o $(BIN_TLOG)
 
 $(BIN_PID): $(SRC_PID) ../src/pid_decode.h
 	$(CXX) $(CXXFLAGS) $(SRC_PID) -o $(BIN_PID)
