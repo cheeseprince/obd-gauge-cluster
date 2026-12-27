@@ -42,6 +42,8 @@ static EncoderLogic logic;
 static bool g_present = false;
 static bool g_touch = false;     // no knob: the touch panel is the input
 static TouchLogic touchLogic;
+static volatile bool g_card = true;      // see setCard(); the start-up picture comes first
+static volatile bool g_cardTap = false;
 static volatile MenuAction g_menuAction = MenuAction::None;  // set on core 0, consumed by loop() (core 1)
 // Vehicle-pick commit queue: this file has no access to main.cpp's `settings`
 // global (same reason g_menuAction exists) — core 0 only queues *which* index
@@ -94,6 +96,7 @@ static void onMenuAction(NavState& s, MenuAction a) {
 // No knob: one reading of the touch panel. Runs on the core-0 I/O task.
 static void updateTouch(NavState& s, uint32_t now) {
   static View viewAtDown = View::Quad;
+  static Cover coverAtDown = Cover::None;
   static bool alarmAtDown = false, wasDown = false;
   TouchSample p{false, 0, 0};
   if (!touchInput::read(p)) {                 // I2C: outside the lock
@@ -105,10 +108,12 @@ static void updateTouch(NavState& s, uint32_t now) {
 
   portENTER_CRITICAL(&navMux);
   const bool alarm = ui::alarmShown();
-  if (p.down && !wasDown) { viewAtDown = s.view; alarmAtDown = alarm; }
-  else if (wasDown && touchStale(viewAtDown, s.view, alarmAtDown, alarm)) touchLogic.cancel();
+  const Cover cover = g_card ? Cover::Card : ui::statusShown() ? Cover::Status : Cover::None;
+  if (p.down && !wasDown) { viewAtDown = s.view; alarmAtDown = alarm; coverAtDown = cover; }
+  else if (wasDown && touchStale(viewAtDown, s.view, alarmAtDown, alarm, coverAtDown, cover)) touchLogic.cancel();
   wasDown = p.down;
-  const TouchResult r = touchApply(s, touchLogic.update(p, now), alarm, profileCount() + 1);
+  const TouchResult r = touchApply(s, touchLogic.update(p, now), alarm, profileCount() + 1, cover);
+  if (r.closeCard) g_cardTap = true;
   if (r.ackAlarm) ui::ackAlarm();
   if (r.action != MenuAction::None) onMenuAction(s, r.action);
   if (r.saveClock) { toSave = s.editDt; save = true; }
@@ -317,6 +322,8 @@ void setVehiclePickSeed(uint8_t s) { g_vehPickSeed = s; }
 
 bool present() { return g_present; }
 bool touchMode() { return g_touch; }
+void setCard(bool shown) { if (shown && !g_card) g_cardTap = false; g_card = shown; }
+bool consumeCardTap() { const bool t = g_cardTap; g_cardTap = false; return t; }
 
 void lockNav()   { portENTER_CRITICAL(&navMux); }
 void unlockNav() { portEXIT_CRITICAL(&navMux); }

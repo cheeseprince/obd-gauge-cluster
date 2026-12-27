@@ -43,4 +43,5 @@ void setGps(const GpsView* v);
 void hideStatusUnlinked();
 void ackAlarm();                       // dismiss the currently-shown alarm overlay
 bool alarmShown();                     // true if the overlay is currently up
+bool statusShown();                    // true if the status card covers the gauges
 }  // namespace ui

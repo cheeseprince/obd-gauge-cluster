@@ -582,6 +582,7 @@ void loop() {
       // (the knob's WiFi must rejoin the adapter's AP from scratch anyway).
       confirmRunningImage();               // they end in a restart, maybe within 20 s of boot
       ui::hideMenu();
+      buttonInput::setCard(true);          // for good: the screen is ours until the restart
       auto pump = [](const char* msg) { ui::showStatus(msg, theme); display::tick(); };
       if (!suspendObd(pump)) {             // never free the BLE stack while it is in use
         pump("OBD is busy\nRestarting. Please try again");
@@ -657,8 +658,11 @@ void loop() {
       snprintf(v, sizeof v, "VERSION\n\nbuild %s\n%s\nenv %s\nOTA: obd-gauge-cluster\n\n%s",
                FW_DATE, FW_VERSION, OTA_ENV, stk);
       ui::hideMenu();
+      buttonInput::setCard(true);          // until the next frame is drawn
+      // By touch a tap closes it, so it can stay long enough to read.
+      const uint32_t holdMs = buttonInput::touchMode() ? 20000 : 4000;
       uint32_t t0 = millis();
-      while ((int32_t)(millis() - (t0 + 4000)) < 0) {
+      while ((int32_t)(millis() - (t0 + holdMs)) < 0 && !buttonInput::consumeCardTap()) {
         ui::showStatus(v, theme);
         display::tick();
         delay(30);
@@ -789,6 +793,7 @@ void loop() {
     ui::showSplash(snap.rtcNow, snap.rtcValid);
   } else if (now - lastRender >= 80 || navChanged) {
     ui::hideSplash();
+    buttonInput::setCard(false);
     lastRender = now;
     lastView = snap.view; lastPage = snap.quadPage; lastFocus = snap.focus;
     lastMenuSel = snap.menu.sel;

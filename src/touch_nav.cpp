@@ -43,15 +43,17 @@ void openSettings(NavState& s) {
 
 }  // namespace
 
-bool touchStale(View atDown, View now, bool alarmAtDown, bool alarmNow) {
-  return atDown != now || alarmAtDown != alarmNow;
+bool touchStale(View atDown, View now, bool alarmAtDown, bool alarmNow, Cover coverAtDown, Cover coverNow) {
+  return atDown != now || alarmAtDown != alarmNow || coverAtDown != coverNow;
 }
 
-TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int vehicleRows) {
+TouchResult touchApply(NavState& s, const TouchEvent& e, bool alarmShown, int vehicleRows, Cover cover) {
   TouchResult r;
   if (e.g == Gesture::None) return r;
   const bool tap = e.g == Gesture::Tap;
   if (alarmShown) { r.ackAlarm = tap; return r; }
+  if (cover == Cover::Card) { r.closeCard = tap; return r; }
+  if (cover == Cover::Status && (s.view == View::Quad || s.view == View::Focus) && e.g != Gesture::Hold) return r;
   const bool left = tap && tl::kLeftBtn.has(e.x, e.y), right = tap && tl::kRightBtn.has(e.x, e.y);
   const bool close = tap && tl::kClose.has(e.x, e.y);
 

@@ -29,6 +29,7 @@ static AlarmHoldoff alarmHold;
 static bool g_anyAlarm = false;
 // Press-to-dismiss + startup-grace state (see ui::ackAlarm / suppressAlarms).
 static AlarmAck      g_alarmAck;
+static volatile bool g_statusShown    = false;   // status card visible (read on core 0 via statusShown())
 static volatile bool g_alarmShown     = false;   // overlay actually visible this frame (read on core 0 via alarmShown())
 static bool          g_suppressAlarms = false;   // true during the 10s startup grace (core-1 only)
 
@@ -500,6 +501,7 @@ void ackAlarm() { g_alarmAck.ack(); }
 // True if the alarm overlay is on screen right now (so a press dismisses it
 // instead of navigating).
 bool alarmShown() { return g_alarmShown; }
+bool statusShown() { return g_statusShown; }
 
 // Build all static screen objects on first boot; load quad as the starting screen.
 void begin(const Settings& s) {
@@ -528,12 +530,14 @@ void showStatus(const char* msg, Theme t) {
         msg ? lv_color_hex(0x666666) : lv_color_hex(0x2196F3), 0);
   if (!msg) {
     lv_obj_add_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
+    g_statusShown = false;
     return;
   }
   lv_obj_set_style_text_color(statusLabel,
     t == Theme::Night ? lv_color_hex(0xFF7A00) : lv_color_white(), 0);
   lv_label_set_text(statusLabel, msg);
   lv_obj_clear_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
+  g_statusShown = true;
 }
 
 void setGps(const GpsView* v) { g_gps = v ? v : &g_noGps; }
@@ -541,6 +545,7 @@ void setGps(const GpsView* v) { g_gps = v ? v : &g_noGps; }
 void hideStatusUnlinked() {
   if (btLabel) lv_obj_set_style_text_color(btLabel, lv_color_hex(0x666666), 0);
   lv_obj_add_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
+  g_statusShown = false;
 }
 
 // The text of every settings row, for the knob's list and the touch list alike.

@@ -44,6 +44,11 @@ bool present();
 // Returns true if there is no knob and the touch panel is used instead. Fixed at begin().
 bool touchMode();
 
+// Touch: a card (start-up picture, Version, a WiFi flow) covers the whole screen, so
+// nothing under it may be pressed. Set by core 1. A tap on it is reported once.
+void setCard(bool shown);
+bool consumeCardTap();
+
 // Cross-core spinlock guarding the shared NavState. The render core brackets its
 // NavState reads/writes (snapshot, touch tap-select) with these.
 void lockNav();

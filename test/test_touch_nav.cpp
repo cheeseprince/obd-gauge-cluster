@@ -206,6 +206,31 @@ int main() {
     check(nothing(tap(s, tl::kLeftBtn)) && s.view == View::Quad, "Not now");
   }
 
+  // --- Only what can be seen can be pressed. (Found by hand: a tap on the Version card
+  // opened WiFi setup, the settings row hidden under it.)
+  for (View v : all)
+    for (int y : {20, 60, 100, 140, 180, 220, 260, 300}) {
+      NavState s; s.view = v; s.menuTop = 6;
+      const TouchResult r = touchApply(s, {Gesture::Tap, 300, (int16_t)y}, false, kVehicles, Cover::Card);
+      check(r.closeCard && r.action == MenuAction::None && !r.pickVehicle && !r.setTank && !r.saveClock &&
+            s.view == v && s.vehSel == 0 && s.menu.armed == MenuItem::COUNT, "a tap on a card only closes it");
+      for (Gesture g : {Gesture::Hold, Gesture::SwipeLeft, Gesture::SwipeUp})
+        check(nothing(touchApply(s, {g, 300, (int16_t)y}, false, kVehicles, Cover::Card)) && s.view == v, "nothing else does anything");
+    }
+  for (View v : {View::Quad, View::Focus}) {
+    NavState s; s.view = v;
+    for (Gesture g : {Gesture::Tap, Gesture::SwipeLeft, Gesture::SwipeRight}) {
+      touchApply(s, {g, 100, 100}, false, kVehicles, Cover::Status);
+      check(s.view == v && s.quadPage == 0, "connecting: the gauges underneath can not be pressed");
+    }
+    touchApply(s, {Gesture::Hold, 100, 100}, false, kVehicles, Cover::Status);
+    check(s.view == View::Menu, "connecting: hold still opens settings");
+    MenuState m; m.sel = (uint8_t)menuVisibleAt(0);
+    check(touchApply(s, {Gesture::Tap, 100, 60}, false, kVehicles, Cover::Status).action == menuActivate(m), "and settings, drawn on top, work");
+  }
+  check(touchStale(View::Menu, View::Menu, false, false, Cover::None, Cover::Card), "a card came up under the finger");
+  check(touchStale(View::Menu, View::Menu, false, false, Cover::Card, Cover::None), "a card went away under the finger");
+
   // --- A finger aimed at a screen that is gone.
   check(!touchStale(View::Menu, View::Menu, false, false), "same screen: fine");
   check(touchStale(View::AskUpdate, View::Quad, false, false), "the screen changed under the finger");
