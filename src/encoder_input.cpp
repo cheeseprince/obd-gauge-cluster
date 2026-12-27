@@ -17,6 +17,9 @@
 #include "encoder_logic.h"
 #include "nav_model.h"
 #include "settings_menu.h"
+#include "touch_input.h"       // the touch panel, when there is no knob
+#include "touch_layout.h"      // tl::kRows
+#include "touch_nav.h"
 #include "rtc.h"               // rtcRead / rtcWrite / adjustField / DateTime
 #include "ui.h"               // ui::alarmShown / ui::ackAlarm (press-to-dismiss)
 #include "vehicle_registry.h"  // profileCount (Pick Vehicle cursor range)
@@ -37,6 +40,11 @@ class Knob : public ModulinoKnob {
 static Knob knob;
 static EncoderLogic logic;
 static bool g_present = false;
+static bool g_touch = false;     // no knob: the touch panel is the input
+static TouchLogic touchLogic;
+static TouchGuard touchGuard;
+static volatile bool g_card = true;      // see setCard(); the start-up picture comes first
+static volatile bool g_cardTap = false;
 static volatile MenuAction g_menuAction = MenuAction::None;  // set on core 0, consumed by loop() (core 1)
 // Vehicle-pick commit queue: this file has no access to main.cpp's `settings`
 // global (same reason g_menuAction exists) — core 0 only queues *which* index
@@ -63,6 +71,56 @@ enum class RtcReq : uint8_t { Idle, Pending, Ok, Failed };
 static RtcReq   g_rtcReq = RtcReq::Idle;
 static DateTime g_rtcWant{};
 
+// A settings row was used, by knob or by touch: open its screen here, or queue it for
+// loop(). Call with navMux held.
+static void onMenuAction(NavState& s, MenuAction a) {
+  if (a == MenuAction::CloseMenu)        nav::closeMenu(s);
+  else if (a == MenuAction::OpenTimeSet) { s.editDt = s.rtcNow; s.editField = 0; s.view = View::TimeSet; }
+  else if (a == MenuAction::OpenVehiclePick) { s.vehSel = g_vehPickSeed; s.listTop = (uint8_t)menuWindowTop(s.vehSel, profileCount() + 1, tl::kRows); s.view = View::VehiclePick; }  // seed to Auto-detect row or the current lock (pushed by main.cpp; no `settings` access here — see g_vehCommit*/g_vehPickSeed above)
+  else if (a == MenuAction::OpenTankPick) { tankPickSeed(s.tank, g_tankPickSeed); s.listTop = (uint8_t)menuWindowTop(s.tank.sel, tankRowCount(), tl::kRows); s.view = View::TankPick; }
+  else if (a == MenuAction::OpenGpsStatus) s.view = View::GpsStatus;
+  else if (a == MenuAction::OpenCameras)   s.view = View::Cameras;
+  // ForgetAdapter/ResetTrip must ALSO close the menu, same as CloseMenu:
+  // their feedback lives OUTSIDE the menu overlay (the status overlay for
+  // Forget; the gauges for Reset trip), and statusLabel/menuLabel are both
+  // full-screen LV_OPA_COVER children of lv_layer_top() with the menu built
+  // after (and therefore drawn on top of) the status overlay — see ui.cpp
+  // buildStatus()/buildMenu(). Leaving the menu open paints the ack
+  // underneath it, invisibly.
+  else if (a == MenuAction::ForgetAdapter || a == MenuAction::ResetTrip) {
+    g_menuAction = a;        // applied by loop()
+    s.view = View::Quad;     // close the menu so the feedback is visible
+  }
+  else if (a != MenuAction::None)        g_menuAction = a;   // applied by loop()
+}
+
+// No knob: one reading of the touch panel. Runs on the core-0 I/O task.
+static void updateTouch(NavState& s, uint32_t now) {
+  TouchSample p{false, 0, 0};
+  if (!touchInput::read(p)) {                 // I2C: outside the lock
+    touchLogic.cancel();                      // stays cancelled until a reading shows the finger lifted
+    return;
+  }
+  bool save = false;
+  DateTime toSave{};
+
+  portENTER_CRITICAL(&navMux);
+  const bool alarm = ui::alarmShown();
+  const Cover cover = g_card ? Cover::Card : ui::statusShown() ? Cover::Status : Cover::None;
+  TouchEvent e = touchLogic.update(p, now);
+  if (touchGuard.drop(p.down, touchScreen(s, alarm, cover), now)) { touchLogic.cancel(); e = TouchEvent{}; }
+  const TouchResult r = touchApply(s, e, alarm, profileCount() + 1, cover);
+  if (r.closeCard) g_cardTap = true;
+  if (r.ackAlarm) ui::ackAlarm();
+  if (r.action != MenuAction::None) onMenuAction(s, r.action);
+  if (r.saveClock) { toSave = s.editDt; save = true; }
+  if (r.pickVehicle) { g_vehCommitSel = s.vehSel; g_vehCommitReq = true; }
+  if (r.setTank) { g_tankCommitGal = r.tankGal; g_tankCommitReq = true; }
+  portEXIT_CRITICAL(&navMux);
+
+  if (save) rtcWrite(toSave);
+}
+
 namespace buttonInput {
 
 void begin() {
@@ -71,16 +129,23 @@ void begin() {
   g_present = knob.begin();      // auto-discovers the knob (0x3A / 0x74)
   menuSetCaps(HAS_RTC, HAS_SD_SLOT, HAS_OTA);   // dash: all true — full menu
   Serial.printf("[encoder] %s\n", g_present ? "found" : "MISSING");
+  // Touch only without a knob, so that brushing the screen can never change anything on
+  // a gauge that has one.
+  if (!g_present) {
+    g_touch = touchInput::begin();
+    Serial.printf("[touch] %s\n", g_touch ? "found" : "MISSING");
+  }
 }
 
 // Read the encoder and drive nav: each detent moves the cursor (CW = next),
 // a short press enters Focus / backs out. Runs on the core-0 I/O task.
 void update(NavState& s) {
-  if (!g_present) return;
+  if (!g_present && !g_touch) return;
   const uint32_t now = millis();
   static uint32_t lastRead = 0;
   if (now - lastRead < 15) return;          // throttle I2C reads to ~66 Hz
   lastRead = now;
+  if (g_touch) { updateTouch(s, now); return; }
 
   int16_t pos;
   bool rawPressed;
@@ -102,25 +167,7 @@ void update(NavState& s) {
     for (int32_t i = 0; i < d; i++) menuMove(s.menu, +1);   // CW = down
     for (int32_t i = 0; i > d; i--) menuMove(s.menu, -1);   // CCW = up
     if (ev == EncEvent::PressShort) {
-      MenuAction a = menuActivate(s.menu);
-      if (a == MenuAction::CloseMenu)        nav::closeMenu(s);
-      else if (a == MenuAction::OpenTimeSet) { s.editDt = s.rtcNow; s.editField = 0; s.view = View::TimeSet; }
-      else if (a == MenuAction::OpenVehiclePick) { s.vehSel = g_vehPickSeed; s.view = View::VehiclePick; }  // seed to Auto-detect row or the current lock (pushed by main.cpp; no `settings` access here — see g_vehCommit*/g_vehPickSeed above)
-      else if (a == MenuAction::OpenTankPick) { tankPickSeed(s.tank, g_tankPickSeed); s.view = View::TankPick; }
-      else if (a == MenuAction::OpenGpsStatus) s.view = View::GpsStatus;
-      else if (a == MenuAction::OpenCameras)   s.view = View::Cameras;
-      // ForgetAdapter/ResetTrip must ALSO close the menu, same as CloseMenu:
-      // their feedback lives OUTSIDE the menu overlay (the status overlay for
-      // Forget; the gauges for Reset trip), and statusLabel/menuLabel are both
-      // full-screen LV_OPA_COVER children of lv_layer_top() with the menu built
-      // after (and therefore drawn on top of) the status overlay — see ui.cpp
-      // buildStatus()/buildMenu(). Leaving the menu open paints the ack
-      // underneath it, invisibly.
-      else if (a == MenuAction::ForgetAdapter || a == MenuAction::ResetTrip) {
-        g_menuAction = a;        // applied by loop()
-        s.view = View::Quad;     // close the menu so the feedback is visible
-      }
-      else if (a != MenuAction::None)        g_menuAction = a;   // applied by loop()
+      onMenuAction(s, menuActivate(s.menu));
     }
     if (ev == EncEvent::PressLong) nav::closeMenu(s);          // hold closes
   } else if (s.view == View::TimeSet) {
@@ -271,6 +318,9 @@ void setTankPickSeed(float gal) { g_tankPickSeed = gal; }
 void setVehiclePickSeed(uint8_t s) { g_vehPickSeed = s; }
 
 bool present() { return g_present; }
+bool touchMode() { return g_touch; }
+void setCard(bool shown) { if (shown && !g_card) g_cardTap = false; g_card = shown; }
+bool consumeCardTap() { const bool t = g_cardTap; g_cardTap = false; return t; }
 
 void lockNav()   { portENTER_CRITICAL(&navMux); }
 void unlockNav() { portEXIT_CRITICAL(&navMux); }

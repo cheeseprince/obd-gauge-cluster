@@ -98,6 +98,15 @@ static void knobStep(NavState& s, int dir) {
 void cursorNext(NavState& s) { knobStep(s, +1); }
 void cursorPrev(NavState& s) { knobStep(s, -1); }
 
+void pageStep(NavState& s, int dir) {
+  const int n = pageCount();
+  if (n == 0) return;
+  if (s.view == View::Cameras) { s.view = View::Quad; s.quadPage = dir > 0 ? 0 : n - 1; return; }
+  const int to = s.quadPage + dir;
+  if (g_camerasPage && (to < 0 || to >= n)) { s.view = View::Cameras; return; }
+  s.quadPage = (to + n) % n;
+}
+
 void openMenu(NavState& s) {
   s.menuFromCameras = s.view == View::Cameras;
   s.view = View::Menu;

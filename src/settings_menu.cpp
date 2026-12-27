@@ -116,6 +116,17 @@ bool menuItemVisible(MenuItem it) {
   return true;
 }
 
+int menuVisibleCount() {
+  int n = 0;
+  for (int i = 0; i < N; i++) n += menuItemVisible((MenuItem)i);
+  return n;
+}
+MenuItem menuVisibleAt(int i) {
+  for (int k = 0; k < N && i >= 0; k++)
+    if (menuItemVisible((MenuItem)k) && i-- == 0) return (MenuItem)k;
+  return MenuItem::COUNT;
+}
+
 void menuReset(MenuState& m) { m.sel = 0; m.armed = MenuItem::COUNT; m.confirmYes = false; }
 
 void menuMove(MenuState& m, int dir) {

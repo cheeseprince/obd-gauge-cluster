@@ -21,7 +21,7 @@ LV_O   := $(patsubst $(LVGL)/src/%.c,obj/lvgl/%.o,$(LV_C))
 APP_CPP:= $(SRC)/ui.cpp $(SRC)/readouts.cpp $(SRC)/vehicle_active.cpp $(SRC)/vehicle_registry.cpp \
           $(wildcard $(SRC)/vehicles/*.cpp) \
           $(SRC)/gauge_model.cpp $(SRC)/nav_model.cpp \
-          $(SRC)/pid_decode.cpp $(SRC)/settings_menu.cpp $(SRC)/rtc.cpp $(SRC)/history.cpp $(SRC)/settings.cpp $(SRC)/alarm_holdoff.cpp $(SRC)/solar.cpp $(SRC)/gps/gps_ui.cpp \
+          $(SRC)/pid_decode.cpp $(SRC)/settings_menu.cpp $(SRC)/rtc.cpp $(SRC)/history.cpp $(SRC)/settings.cpp $(SRC)/alarm_holdoff.cpp $(SRC)/solar.cpp $(SRC)/touch_ui.cpp $(SRC)/touch_layout.cpp $(SRC)/touch_nav.cpp $(SRC)/gps/gps_ui.cpp \
           $(SRC)/gps/format.cpp $(SRC)/gps/label_place.cpp $(SRC)/gps/gps_policy.cpp $(SRC)/gps/geo.cpp \
           $(SRC)/gps/localtime.cpp $(SRC)/gps/arrows.cpp $(SRC)/gps/heading.cpp $(SRC)/gps/camera_db.cpp main.cpp
 APP_O  := $(patsubst %.cpp,obj/app/%.o,$(notdir $(APP_CPP)))

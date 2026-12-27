@@ -35,6 +35,8 @@ MenuAction menuActivate(MenuState& m);         // act on the highlighted row / c
 // are skipped by menuMove and never rendered, so they can't be activated.
 void menuSetCaps(bool hasRtc, bool hasSdLog, bool hasOta);
 bool menuItemVisible(MenuItem it);
+int      menuVisibleCount();      // rows this gauge shows
+MenuItem menuVisibleAt(int i);    // the i-th of them; COUNT if there is none
 void menuSetGps(bool seen);   // the camera and Location rows appear once a GPS has been seen
 
 // First row of a scrolling window of `vis` rows over a list of `n`, chosen so

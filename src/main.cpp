@@ -296,7 +296,8 @@ void setup() {
   ui::begin(settings);
   gpsApp::begin(settings);   // after ui::begin()
   gpsInput::begin();         // GPS UART; harmless with no GPS fitted
-  buttonInput::begin();  // bring up the Modulino encoder on I2C; no-op if absent
+  buttonInput::begin();  // bring up the Modulino encoder on I2C, or the touch panel if absent
+  if (buttonInput::touchMode()) ui::setTouchMode();
 #if HAS_SD_LOG
   sdBegin();             // init microSD (HSPI) for CSV logging
 #endif
@@ -581,6 +582,7 @@ void loop() {
       // (the knob's WiFi must rejoin the adapter's AP from scratch anyway).
       confirmRunningImage();               // they end in a restart, maybe within 20 s of boot
       ui::hideMenu();
+      buttonInput::setCard(true);          // for good: the screen is ours until the restart
       auto pump = [](const char* msg) { ui::showStatus(msg, theme); display::tick(); };
       if (!suspendObd(pump)) {             // never free the BLE stack while it is in use
         pump("OBD is busy\nRestarting. Please try again");
@@ -656,8 +658,10 @@ void loop() {
       snprintf(v, sizeof v, "VERSION\n\nbuild %s\n%s\nenv %s\nOTA: obd-gauge-cluster\n\n%s",
                FW_DATE, FW_VERSION, OTA_ENV, stk);
       ui::hideMenu();
+      buttonInput::setCard(true);          // until the next frame is drawn
+      // Not longer: alarms are not checked while it shows. By touch, a tap closes it.
       uint32_t t0 = millis();
-      while ((int32_t)(millis() - (t0 + 4000)) < 0) {
+      while ((int32_t)(millis() - (t0 + 4000)) < 0 && !buttonInput::consumeCardTap()) {
         ui::showStatus(v, theme);
         display::tick();
         delay(30);
@@ -788,6 +792,7 @@ void loop() {
     ui::showSplash(snap.rtcNow, snap.rtcValid);
   } else if (now - lastRender >= 80 || navChanged) {
     ui::hideSplash();
+    buttonInput::setCard(false);
     lastRender = now;
     lastView = snap.view; lastPage = snap.quadPage; lastFocus = snap.focus;
     lastMenuSel = snap.menu.sel;
@@ -863,16 +868,22 @@ void loop() {
     // the overlays it must hide: that pattern needs N-1 correct calls in every
     // one of N branches, and adding a fourth overlay made it four chances per
     // branch to leave a stale full-screen label covering the gauges.
-    if (snap.view != View::Menu)        ui::hideMenu();
-    if (snap.view != View::TimeSet)     ui::hideTimeSet();
-    if (snap.view != View::VehiclePick) ui::hideVehiclePick();
-    if (snap.view != View::TankPick)    ui::hideTankPick();
+    if (buttonInput::touchMode()) {
+      char date[12];
+      gpsApp::cameraDate(date, sizeof date);
+      ui::showTouch(snap, settings, theme, date);
+    } else {
+      if (snap.view != View::Menu)        ui::hideMenu();
+      if (snap.view != View::TimeSet)     ui::hideTimeSet();
+      if (snap.view != View::VehiclePick) ui::hideVehiclePick();
+      if (snap.view != View::TankPick)    ui::hideTankPick();
 
-    if      (snap.view == View::Menu)    ui::showMenu(snap.menu, settings, theme, snap.rtcNow);
-    else if (snap.view == View::TimeSet) ui::showTimeSet(snap.editDt, snap.editField, theme);
-    else if (snap.view == View::VehiclePick)
-      ui::showVehiclePick(snap.vehSel, settings.vehicleAuto, theme);
-    else if (snap.view == View::TankPick) ui::showTankPick(snap.tank, theme);
+      if      (snap.view == View::Menu)    ui::showMenu(snap.menu, settings, theme, snap.rtcNow);
+      else if (snap.view == View::TimeSet) ui::showTimeSet(snap.editDt, snap.editField, theme);
+      else if (snap.view == View::VehiclePick)
+        ui::showVehiclePick(snap.vehSel, settings.vehicleAuto, theme);
+      else if (snap.view == View::TankPick) ui::showTankPick(snap.tank, theme);
+    }
 #endif
 
     // Choose screen by OBD link state.
@@ -917,7 +928,10 @@ void loop() {
     } else {
 #if defined(BLE_OBD)
       char status[256];
-      formatConnStatus(g_obd.connStatus(), now, status, sizeof status);
+      if (buttonInput::touchMode())
+        formatConnStatus(g_obd.connStatus(), now, status, sizeof status, "press and hold for settings");
+      else
+        formatConnStatus(g_obd.connStatus(), now, status, sizeof status);
       { extern volatile char g_bleStep[48]; extern char g_bleScan[240];  // BRING-UP: step + devices seen
         size_t l = strlen(status);
         snprintf(status + l, sizeof status - l, "\n[%s]\n%s", (const char*)g_bleStep, g_bleScan); }

@@ -1,6 +1,8 @@
 #include <lvgl.h>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include "ui.h"
 #include "board_caps.h"
 #include "readouts.h"   // READOUTS[] is the source of truth for name/unit/decimals/thr/fullScale
@@ -11,9 +13,12 @@
 #include "alarm_holdoff.h"  // 4-second persistence gate for alarms
 #include "alarm_ack.h"      // press-to-dismiss state for the alarm overlay
 #include "sd_log.h"         // logStatus() for the menu Logging row
+#include "touch_layout.h"   // rows per screen
+#include "touch_ui.h"       // settings screens for a gauge with no knob
 #include "gps/gps_ui.h"     // Cameras and GPS status pages
 #include "gps/gps_policy.h" // camRangeLabel for the menu row
 
+static bool g_touch = false;                // no knob: touch screens, no cursor box
 static const GpsView  g_noGps{};            // before setGps(): "no GPS"
 static const GpsView* g_gps = &g_noGps;
 
@@ -24,6 +29,7 @@ static AlarmHoldoff alarmHold;
 static bool g_anyAlarm = false;
 // Press-to-dismiss + startup-grace state (see ui::ackAlarm / suppressAlarms).
 static AlarmAck      g_alarmAck;
+static volatile bool g_statusShown    = false;   // status card visible (read on core 0 via statusShown())
 static volatile bool g_alarmShown     = false;   // overlay actually visible this frame (read on core 0 via alarmShown())
 static bool          g_suppressAlarms = false;   // true during the 10s startup grace (core-1 only)
 
@@ -35,10 +41,9 @@ static lv_color_t zoneColor(Zone z, Theme t) {
                default:          return lv_color_hex(0xFF3030); }
 }
 
-// Note: navigation is driven by the app's own tap/swipe detection (see main.cpp,
-// using display::touch()), NOT by LVGL's gesture/click events — those proved
-// unreliable on this resistive panel (missed swipes, wrong-cell clicks). The UI
-// here is purely a passive renderer of GaugeSet + NavState.
+// Note: navigation is driven by the app's own knob and touch handling
+// (encoder_input.cpp), NOT by LVGL's events. The UI here is purely a passive
+// renderer of GaugeSet + NavState.
 
 // --- Status overlay: a full-screen label on lv_layer_top() shown while the OBD
 // link is not yet up ("Connecting to OBD..." / "Scanning... see console").
@@ -496,6 +501,7 @@ void ackAlarm() { g_alarmAck.ack(); }
 // True if the alarm overlay is on screen right now (so a press dismisses it
 // instead of navigating).
 bool alarmShown() { return g_alarmShown; }
+bool statusShown() { return g_statusShown; }
 
 // Build all static screen objects on first boot; load quad as the starting screen.
 void begin(const Settings& s) {
@@ -524,12 +530,20 @@ void showStatus(const char* msg, Theme t) {
         msg ? lv_color_hex(0x666666) : lv_color_hex(0x2196F3), 0);
   if (!msg) {
     lv_obj_add_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
+    g_statusShown = false;
     return;
   }
   lv_obj_set_style_text_color(statusLabel,
     t == Theme::Night ? lv_color_hex(0xFF7A00) : lv_color_white(), 0);
   lv_label_set_text(statusLabel, msg);
   lv_obj_clear_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
+  g_statusShown = true;
+  // With a knob this card covers an alarm. By touch the alarm is on top, so take it down:
+  // it is from before the link dropped, and render() is not running to clear it.
+  if (g_touch && g_alarmShown) {
+    g_alarmShown = false;
+    lv_obj_add_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);
+  }
 }
 
 void setGps(const GpsView* v) { g_gps = v ? v : &g_noGps; }
@@ -537,20 +551,26 @@ void setGps(const GpsView* v) { g_gps = v ? v : &g_noGps; }
 void hideStatusUnlinked() {
   if (btLabel) lv_obj_set_style_text_color(btLabel, lv_color_hex(0x666666), 0);
   lv_obj_add_flag(statusLabel, LV_OBJ_FLAG_HIDDEN);
+  g_statusShown = false;
 }
 
-void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& now) {
-  lv_color_t fg = (t == Theme::Day) ? lv_color_white() : lv_color_hex(0xFF7A00);
-  lv_obj_set_style_text_color(menuLabel, fg, 0);
+// The text of every settings row, for the knob's list and the touch list alike.
+struct MenuRow { MenuItem it; const char* name; const char* val; };
+constexpr int MENU_ROWS = (int)MenuItem::COUNT;
+struct MenuText {
+  char nightVal[12], brightVal[12], unitsVal[16], resetTxtBuf[40], forgetTxtBuf[48], tankVal[16], camVal[14];
+  MenuRow rows[MENU_ROWS];
+};
 
-  auto cur = [&](MenuItem it) { return m.sel == (uint8_t)it ? ">" : " "; };
-  char nightVal[12];  snprintf(nightVal,  sizeof nightVal,  "[ %s ]", nightModeLabel(s));
-  char brightVal[12]; snprintf(brightVal, sizeof brightVal, "[ %u%% ]", (unsigned)s.brightnessPct);
-  char unitsVal[16];  snprintf(unitsVal,  sizeof unitsVal,  "[ %s ]", s.metric ? "metric" : "imperial");
+static void menuText(MenuText& x, const MenuState& m, const Settings& s) {
+  auto& nightVal = x.nightVal; auto& brightVal = x.brightVal; auto& unitsVal = x.unitsVal;
+  auto& resetTxtBuf = x.resetTxtBuf; auto& forgetTxtBuf = x.forgetTxtBuf; auto& tankVal = x.tankVal; auto& camVal = x.camVal;
+  snprintf(nightVal,  sizeof nightVal,  "[ %s ]", nightModeLabel(s));
+  snprintf(brightVal, sizeof brightVal, "[ %u%% ]", (unsigned)s.brightnessPct);
+  snprintf(unitsVal,  sizeof unitsVal,  "[ %s ]", s.metric ? "metric" : "imperial");
   // Destructive rows open an inline Yes/No dialog. Naming the adapter matters:
   // confirming "Forget adapter?" tells you nothing about WHICH adapter you are
   // about to drop.
-  char resetTxtBuf[40], forgetTxtBuf[48];
   const char* resetTxt = "Reset trip";
   if (m.armed == MenuItem::ResetTrip) {
     snprintf(resetTxtBuf, sizeof resetTxtBuf, "Reset trip?   < %s >",
@@ -574,15 +594,12 @@ void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& no
   // vehicle, else the profile's factory figure. The row doubles as a readout of
   // what DIESEL FILL is actually using, which is how a mis-set value becomes
   // visible instead of silently scaling every gallons figure.
-  char tankVal[16];
   {
     float gal = effectiveTankGal(tankOverrideFor(s, profileKeyFor(&VEHICLE)),
                                  VEHICLE.dieselTankGal);
     if (gal > 0.0f) snprintf(tankVal, sizeof tankVal, "[ %.1f gal ]", gal);
     else            snprintf(tankVal, sizeof tankVal, "[ SET UP ]");
   }
-  char clk[24];
-  if (now.y >= 2000) formatDateTime(now, clk, sizeof clk); else snprintf(clk, sizeof clk, "--:--");
   // Show the user's intent (ON/OFF) — the runtime status only overrides for a
   // missing card or a write error. (logStatus() is Off whenever not actively
   // writing, e.g. disconnected, so it can't drive the ON/OFF label.)
@@ -593,17 +610,8 @@ void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& no
     default:                logTxt = s.logging ? "[ ON ]" : "[ OFF ]"; break;
   }
 
-  // One table instead of a fixed 13-row format string. The menu had outgrown
-  // the panel: every added row ate another 22 px of a 320 px screen, and the
-  // Fuel tank row left no headroom at all -- the next row would have pushed
-  // Close off the bottom, invisibly. Rendering a WINDOW of rows around the
-  // cursor decouples the row count from the screen height for good.
-  //
-  // The knob already scrolled past the bottom (menuMove wraps and skips hidden
-  // rows); only the drawing was stuck showing everything at once.
-  char camVal[14]; snprintf(camVal, sizeof camVal, "[ %s ]", camRangeLabel(s.camRange, s.metric));
-  struct MRow { MenuItem it; const char* name; const char* val; };
-  const MRow rows[] = {
+  snprintf(camVal, sizeof camVal, "[ %s ]", camRangeLabel(s.camRange, s.metric));
+  const MenuRow rows[] = {
     { MenuItem::NightMode,     "Night mode",    nightVal  },
     { MenuItem::Brightness,    "Brightness",    brightVal },
     { MenuItem::Units,         "Units",         unitsVal  },
@@ -623,10 +631,30 @@ void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& no
     { MenuItem::Location,      "Location",      s.geoAuto ? "[ GPS ]" : "[ MANUAL ]" },
     { MenuItem::Close,         "Close",         nullptr   },
   };
-  constexpr int MENU_ROWS = (int)(sizeof(rows) / sizeof(rows[0]));
   // Adding a MenuItem without a row here would silently drop it from the menu.
-  static_assert(MENU_ROWS == (int)MenuItem::COUNT,
-                "every MenuItem needs exactly one row in showMenu()");
+  static_assert(sizeof(rows) / sizeof(rows[0]) == (size_t)MENU_ROWS,
+                "every MenuItem needs exactly one row here");
+  memcpy(x.rows, rows, sizeof rows);
+}
+
+void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& now) {
+  lv_color_t fg = (t == Theme::Day) ? lv_color_white() : lv_color_hex(0xFF7A00);
+  lv_obj_set_style_text_color(menuLabel, fg, 0);
+  auto cur = [&](MenuItem it) { return m.sel == (uint8_t)it ? ">" : " "; };
+  MenuText x;
+  menuText(x, m, s);
+  const MenuRow* rows = x.rows;
+  char clk[24];
+  if (now.y >= 2000) formatDateTime(now, clk, sizeof clk); else snprintf(clk, sizeof clk, "--:--");
+
+  // One table instead of a fixed 13-row format string. The menu had outgrown
+  // the panel: every added row ate another 22 px of a 320 px screen, and the
+  // Fuel tank row left no headroom at all -- the next row would have pushed
+  // Close off the bottom, invisibly. Rendering a WINDOW of rows around the
+  // cursor decouples the row count from the screen height for good.
+  //
+  // The knob already scrolled past the bottom (menuMove wraps and skips hidden
+  // rows); only the drawing was stuck showing everything at once.
 
   // Collapse to the rows this board actually shows (SetTime needs an RTC,
   // Logging an SD slot, WiFi/Update the OTA stack), and locate the cursor
@@ -653,7 +681,7 @@ void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& no
   if (top > 0)
     p += snprintf(buf + p, sizeof buf - p, "  ^ %d more\n", top);
   for (int k = top; k < bot && p < (int)sizeof buf - 80; k++) {
-    const MRow& r = rows[visIdx[k]];
+    const MenuRow& r = rows[visIdx[k]];
     if (r.val) p += snprintf(buf + p, sizeof buf - p, "%s %-16s%s\n", cur(r.it), r.name, r.val);
     else       p += snprintf(buf + p, sizeof buf - p, "%s %s\n",      cur(r.it), r.name);
   }
@@ -664,7 +692,10 @@ void showMenu(const MenuState& m, const Settings& s, Theme t, const DateTime& no
   lv_obj_clear_flag(menuLabel, LV_OBJ_FLAG_HIDDEN);
 }
 
-void hideMenu() { lv_obj_add_flag(menuLabel, LV_OBJ_FLAG_HIDDEN); }
+void hideMenu() {
+  lv_obj_add_flag(menuLabel, LV_OBJ_FLAG_HIDDEN);
+  if (g_touch) touchui::hide();
+}
 
 void showTimeSet(const DateTime& t, uint8_t f, Theme th) {
   char fld[5][8];
@@ -743,6 +774,112 @@ void showTankPick(const TankPickState& t, Theme th) {
 
 void hideTankPick() { lv_obj_add_flag(tankPickLabel, LV_OBJ_FLAG_HIDDEN); }
 
+struct TouchWork { TouchScreen screen; MenuText menu; };
+static TouchWork* g_touchWork = nullptr;
+
+void setTouchMode() {
+  // Working space for showTouch(): taken here, so that a gauge with a knob pays nothing.
+  g_touchWork = static_cast<TouchWork*>(calloc(1, sizeof(TouchWork)));
+  if (!g_touchWork) return;
+  g_touch = true;
+  touchui::build();
+}
+
+// A zeroed screen, padding included: touchui::show() compares whole structs.
+static TouchScreen& blankScreen(Theme th) {
+  TouchScreen& x = g_touchWork->screen;
+  memset(&x, 0, sizeof x);
+  x.night = th == Theme::Night;
+  return x;
+}
+
+void showTouch(const NavState& n, const Settings& s, Theme th, const char* cameraDate) {
+  if (!g_touch) return;
+  TouchScreen& x = blankScreen(th);
+  auto row = [&](const char* name, const char* val, bool marked) {
+    TouchScreen::Row& r = x.rows[x.n++];
+    snprintf(r.name, sizeof r.name, "%s", name);
+    snprintf(r.val, sizeof r.val, "%s", val ? val : "");
+    r.marked = marked;
+  };
+  auto window = [&](int top, int rows) { x.up = top > 0; x.down = top + tl::kRows < rows; };
+  auto ask = [&](const char* q, const char* no, const char* yes) {
+    x.kind = TouchScreen::Question;
+    snprintf(x.text, sizeof x.text, "%s", q);
+    snprintf(x.left, sizeof x.left, "%s", no);
+    snprintf(x.right, sizeof x.right, "%s", yes);
+  };
+
+  switch (n.view) {
+    case View::Menu: {
+      if (n.menu.armed != MenuItem::COUNT) {
+        ask(n.menu.armed == MenuItem::ResetTrip ? "Reset trip?" : "Forget adapter?", "No", "Yes");
+        break;
+      }
+      x.kind = TouchScreen::List;
+      char clk[24];
+      if (n.rtcNow.y >= 2000) formatDateTime(n.rtcNow, clk, sizeof clk); else snprintf(clk, sizeof clk, "--:--");
+      snprintf(x.title, sizeof x.title, "SETTINGS    %s", clk);
+      MenuText& t = g_touchWork->menu;
+      menuText(t, n.menu, s);
+      for (int i = 0; i < tl::kRows; i++) {
+        const MenuItem it = menuVisibleAt(n.menuTop + i);
+        for (const MenuRow& r : t.rows) if (r.it == it && it != MenuItem::COUNT) row(r.name, r.val, false);
+      }
+      window(n.menuTop, menuVisibleCount());
+      break;
+    }
+    case View::TimeSet: {
+      x.kind = TouchScreen::Clock;
+      snprintf(x.title, sizeof x.title, "SET DATE / TIME");
+      snprintf(x.left, sizeof x.left, "Cancel");
+      snprintf(x.right, sizeof x.right, "Save");
+      const uint16_t v[5] = {(uint16_t)n.editDt.y, n.editDt.mon, n.editDt.d, n.editDt.h, n.editDt.min};
+      memcpy(x.clock, v, sizeof v);
+      x.field = n.editField;
+      break;
+    }
+    case View::VehiclePick: {
+      x.kind = TouchScreen::List;
+      x.select = true;
+      snprintf(x.title, sizeof x.title, "SELECT VEHICLE");
+      const int rows = profileCount() + 1;
+      for (int i = n.listTop; i < n.listTop + tl::kRows && i < rows; i++)
+        row(i ? profileLabelAt(i - 1) : "Auto-detect", i == 0 && s.vehicleAuto ? "in use" : "", i == n.vehSel);
+      window(n.listTop, rows);
+      break;
+    }
+    case View::TankPick: {
+      if (n.tank.editing) {
+        x.kind = TouchScreen::Number;
+        snprintf(x.title, sizeof x.title, "FUEL TANK CAPACITY");
+        snprintf(x.text, sizeof x.text, "%.1f gal", n.tank.customGal);
+        snprintf(x.left, sizeof x.left, "Cancel");
+        snprintf(x.right, sizeof x.right, "Save");
+        break;
+      }
+      x.kind = TouchScreen::List;
+      snprintf(x.title, sizeof x.title, "FUEL TANK CAPACITY");
+      for (int i = n.listTop; i < n.listTop + tl::kRows && i < tankRowCount(); i++) {
+        char g[20];
+        if (i < TANK_PRESET_COUNT) { snprintf(g, sizeof g, "%.1f gal", TANK_PRESETS[i]); row(g, TANK_HINTS[i], i == n.tank.sel); }
+        else if (i == tankRowCustom()) row("Custom size", "", i == n.tank.sel);
+        else row("Not set", "hides the tile", i == n.tank.sel);
+      }
+      window(n.listTop, tankRowCount());
+      break;
+    }
+    case View::AskUpdate: {
+      char q[120];
+      snprintf(q, sizeof q, "Update the camera list?\n\nYours is from %s.\nNeeds WiFi. OBD stops for a few minutes.", cameraDate);
+      ask(q, "Not now", "Update");
+      break;
+    }
+    default: break;                          // the gauges, Cameras and GPS status draw themselves
+  }
+  touchui::show(x);
+}
+
 void showSplash(const DateTime& now, bool rtcValid) {
   // Gate on rtcValid, not now.y: NavState seeds rtcNow with a plausible
   // placeholder date, so a year check shows a FAKE date before the first
@@ -804,7 +941,7 @@ void render(const GaugeSet& gs, const NavState& navState, Theme theme, const His
 #if HAS_KNOB_MENU
       // Highlight cursor: a border marks the encoder-focused cell (Quad view).
       lv_obj_set_style_border_color(cells[i].box, lv_color_hex(0x00E0FF), 0);
-      lv_obj_set_style_border_width(cells[i].box, (id == navState.focus) ? 3 : 0, 0);
+      lv_obj_set_style_border_width(cells[i].box, (!g_touch && id == navState.focus) ? 3 : 0, 0);
 #endif
       const ReadoutDef& r = READOUTS[(int)id];  // table is source of truth
       const Gauge& g = gs.g[(int)id];
@@ -980,6 +1117,8 @@ void render(const GaugeSet& gs, const NavState& navState, Theme theme, const His
 
     if (show) {
       lv_obj_clear_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);   // cover the whole screen
+      // A tap dismisses the alarm, so it must be on top of the settings screens too.
+      if (g_touch) lv_obj_move_foreground(alarmOverlay);
       for (int i = 0; i < STAT_COUNT; i++) {
         if (i < nAlarm) {
           int s = order[i];

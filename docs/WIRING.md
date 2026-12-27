@@ -1,7 +1,8 @@
 # Wiring
 
 Almost everything is on-board or plug-in. The **only wiring you must assemble is a single
-I²C cable** from the display panel to the rotary knob. A GPS is optional: see
+I²C cable** from the display panel to the rotary knob. **The knob is optional:** without it the gauge
+uses its touchscreen, and there is nothing to wire. A GPS is optional too: see
 [Optional: GPS](#optional-gps).
 
 ![Wiring: one I²C cable, panel to knob](images/wiring.png)
@@ -25,8 +26,9 @@ It is plug-and-play — no soldering, no resistors. The Modulino's push button a
 both ride the same I²C bus; no extra wires.
 
 > **I²C bus note:** the knob shares the GPIO 15/16 bus with the on-board RTC (0x51) and the
-> capacitive touch controller (0x5D). The Modulino answers at a different address (0x3A),
-> so there is no conflict. This bus is not thread-safe in firmware — all I²C access runs on
+> capacitive touch controller (0x14 on the V1.4 board). The Modulino answers at a different address (0x3A),
+> so there is no conflict. The touch controller is only read when no knob is found.
+> This bus is not thread-safe in firmware — all I²C access runs on
 > the input task.
 
 ## Optional: GPS

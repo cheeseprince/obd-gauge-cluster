@@ -24,6 +24,11 @@ void showVehiclePick(uint8_t sel, bool autoOn, Theme t);   // vehicle-profile pi
 void hideVehiclePick();
 void showTankPick(const TankPickState& t, Theme th);   // fuel-tank capacity picker overlay (Fuel tank)
 void hideTankPick();
+// No knob: call once, after buttonInput::begin(). Settings screens become touch
+// screens, and the box that marks the knob's position is not drawn.
+void setTouchMode();
+// Draws whichever settings screen `n` is on, or none. Replaces the show/hide calls above.
+void showTouch(const NavState& n, const Settings& s, Theme th, const char* cameraDate);
 // Boot identity splash. rtcValid gates the clock line: valid -> date/time,
 // invalid on an RTC board -> "--:--" (hints at a dead coin cell), invalid on a
 // no-RTC board (knob) -> no clock line at all.
@@ -38,4 +43,5 @@ void setGps(const GpsView* v);
 void hideStatusUnlinked();
 void ackAlarm();                       // dismiss the currently-shown alarm overlay
 bool alarmShown();                     // true if the overlay is currently up
+bool statusShown();                    // true if the status card covers the gauges
 }  // namespace ui

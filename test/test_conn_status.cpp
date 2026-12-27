@@ -55,6 +55,10 @@ int main() {
   formatConnStatus(g, 1000, buf, sizeof buf);
   check(has(buf, "0s"), "now<since clamps elapsed to 0");
 
+  // Without a knob the hint must not mention one.
+  formatConnStatus(g, 1000, buf, sizeof buf, "press and hold for settings");
+  check(has(buf, "press and hold for settings") && !has(buf, "knob"), "touch hint replaces the knob hint");
+
   printf(failures ? "\n%d FAILED\n" : "\nALL PASS\n", failures);
   return failures ? 1 : 0;
 }

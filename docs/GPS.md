@@ -18,7 +18,7 @@ knew, or the one you typed in.
 
 ![The GPS status page](images/gps_status.png)
 
-The page stays open until you press the knob. Engine alarms still appear over it.
+The page stays open until you press the knob or tap the screen. Engine alarms still appear over it.
 
 ## Cameras page
 
@@ -29,7 +29,7 @@ distance to each. The nearest one is red. "x2" means two cameras in nearly the s
 
 | | |
 | :--- | :--- |
-| **Open it** | Turn the knob past the last gauge, or Menu → **Cameras** |
+| **Open it** | Turn the knob past the last gauge, or swipe past the last page. Or Menu → **Cameras** |
 | **Range** | Menu → **Camera range**: 0.1, 0.25, 0.5 or 1 mile |
 | **Get the list** | Menu → **Update cameras**. Set up WiFi first (Menu → **WiFi setup**) |
 
@@ -45,7 +45,7 @@ The page and its menu rows appear once a GPS has been detected. Until you have d
 - It is only a display. It does not sound or flash a warning, and engine alarms cover it.
 - The list covers the United States.
 
-Follow the law where you drive, and leave the knob alone while driving.
+Follow the law where you drive, and do not operate the gauge while driving.
 
 ## What it stores
 
