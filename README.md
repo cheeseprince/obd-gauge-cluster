@@ -141,9 +141,18 @@ There are **three tiers**, and the difference between the first two is worth bei
 
 | Tier | What the dash does | What you see |
 | :--- | :--- | :--- |
-| ✅🟢🟡 **Profiled** | Reads manufacturer-specific (Mode 22 / UDS) parameters | 3–8 pages of enhanced stats — trans temp, DPF, EGT, regen… |
+| ✅🟢🟡🟠 **Profiled** | Reads manufacturer-specific (Mode 22 / UDS) parameters | 3–8 pages of enhanced stats — trans temp, DPF, EGT, regen… |
 | 🔵 **Recognized** | Names the vehicle, and picks a **Standard+** layout from the engine in its VIN | **3–4 pages** of legislated SAE J1979 parameters |
 | ⚪ **Unknown** | Nothing vehicle-specific | 2 Generic pages, no caption |
+
+**How far each profile has been proven:**
+
+| Status | Meaning |
+| :---: | :--- |
+| ✅ **Validated** | Run on a real vehicle and checked. The Silverado shares the Sierra's profile and has not been tested separately |
+| 🟢 **In use** | Runs on a real vehicle, with some alarms still off |
+| 🟡 **Skeleton** | Mapped, but not proven on the vehicle yet |
+| 🟠 **Preliminary** | Built only from recordings other people published. We have never run it on one. The Nissan reads mostly standard data, plus oil temperature |
 
 **Recognized is not the same as profiled.** A recognized vehicle has never been scanned, so it gets
 **Standard+** — every parameter that SAE J1979 legislates (oil temp, EGT, fuel rate, torque,
