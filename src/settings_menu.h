@@ -4,14 +4,14 @@
 // Long-press settings menu — flat list, rotate to move, click to act in place.
 enum class MenuItem : uint8_t {
   NightMode, Brightness, Units, FuelTank, SetTime, Logging, ResetTrip, ForgetAdapter,
-  PickVehicle, WifiSetup, CheckUpdate, Version,
+  PickVehicle, WifiSetup, CheckUpdate, UpdateFile, Version,
   Cameras, CameraRange, UpdateCameras, GpsStatus, Location, Close, COUNT
 };
 
 // What the main loop should do when a row is activated.
 enum class MenuAction : uint8_t {
   None, ToggleNight, CycleBrightness, ToggleUnits, OpenTimeSet, ToggleLogging,
-  ResetTrip, ForgetAdapter, OpenVehiclePick, OpenWifiSetup, CheckUpdate, ShowVersion,
+  ResetTrip, ForgetAdapter, OpenVehiclePick, OpenWifiSetup, CheckUpdate, UpdateFile, ShowVersion,
   OpenTankPick, OpenGpsStatus, ToggleLocation, CloseMenu,
   OpenCameras, CycleCameraRange, UpdateCameras
 };

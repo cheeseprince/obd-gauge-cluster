@@ -12,3 +12,7 @@
 // show connection info on-screen. Returns when the user taps "Done" on the
 // page or after a 5-minute timeout — the caller is expected to reboot.
 void otaPortalRun(void (*pump)(const char* status));
+
+// The gauge's own WiFi network, also used by fw_upload.cpp.
+const char* setupApSsid();
+const char* setupApPass();

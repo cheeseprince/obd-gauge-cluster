@@ -25,6 +25,9 @@
 // (build-time assert in ota_update.cpp) — there is no unsigned fallback.
 void otaCheckUpdate(void (*pump)(const char* status), const GeoLocation& geo);
 
+// Is this a signature by the project's release key (ota_pubkey.h) over a SHA-256?
+bool releaseSignatureOk(const uint8_t hash[32], const uint8_t* sig, size_t len);
+
 // Shared with the camera list update (gps/camera_update.cpp).
 void say(void (*pump)(const char*), const char* msg, uint32_t holdMs = 4000);   // show and hold
 bool joinKnownWifi(void (*pump)(const char*), char* ssidOut, size_t ssidN);     // first saved network in range

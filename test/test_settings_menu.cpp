@@ -11,7 +11,7 @@ int main() {
   // Move wraps both directions and clears any armed confirm.
   menuMove(m, -1);
   check(m.sel == (uint8_t)MenuItem::Close, "wrap up to Close");   // last item
-  check((int)MenuItem::COUNT == 18, "18 menu items");   // + GPS status, Location, three camera rows
+  check((int)MenuItem::COUNT == 19, "19 menu items");
   menuMove(m, +1);
   check(m.sel == 0, "wrap down to NightMode");
 
@@ -34,6 +34,8 @@ int main() {
   check(menuActivate(m) == MenuAction::OpenWifiSetup, "WifiSetup -> OpenWifiSetup");
   m.sel = (uint8_t)MenuItem::CheckUpdate;
   check(menuActivate(m) == MenuAction::CheckUpdate, "CheckUpdate -> CheckUpdate");
+  m.sel = (uint8_t)MenuItem::UpdateFile;
+  check(menuActivate(m) == MenuAction::UpdateFile, "UpdateFile -> UpdateFile");
   m.sel = (uint8_t)MenuItem::Version;
   check(menuActivate(m) == MenuAction::ShowVersion, "Version -> ShowVersion");
   m.sel = (uint8_t)MenuItem::GpsStatus;
@@ -89,7 +91,7 @@ int main() {
   // ships today, but menuSetCaps() takes the flags, so the path stays covered.
   // PickVehicle has no capability gate, so it stays visible regardless.
   menuSetCaps(true, true, false);
-  check(!menuItemVisible(MenuItem::WifiSetup) && !menuItemVisible(MenuItem::CheckUpdate),
+  check(!menuItemVisible(MenuItem::WifiSetup) && !menuItemVisible(MenuItem::CheckUpdate) && !menuItemVisible(MenuItem::UpdateFile),
         "no ota -> OTA rows hidden");
   check(menuItemVisible(MenuItem::PickVehicle), "PickVehicle always visible (no cap gate)");
   MenuState o; menuReset(o);

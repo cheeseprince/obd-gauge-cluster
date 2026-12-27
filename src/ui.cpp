@@ -623,6 +623,7 @@ static void menuText(MenuText& x, const MenuState& m, const Settings& s) {
     { MenuItem::PickVehicle,   "Pick vehicle",  nullptr   },
     { MenuItem::WifiSetup,     "WiFi setup",    nullptr   },
     { MenuItem::CheckUpdate,   "Check update / time sync", nullptr },
+    { MenuItem::UpdateFile,    "Update from file", nullptr },
     { MenuItem::Version,       "Version",       nullptr   },
     { MenuItem::Cameras,       "Cameras",       nullptr   },
     { MenuItem::CameraRange,   "Camera range",  camVal    },

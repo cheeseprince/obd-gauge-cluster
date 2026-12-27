@@ -22,7 +22,7 @@
 // rotating password would strand any phone that saved the network (auto-join
 // with the stale PSK fails; iOS then wants "Forget This Network" every
 // single session). 8 hex chars keeps WPA2's minimum passphrase length.
-static const char* apPass() {
+const char* setupApPass() {
   static char pw[9] = {0};
   if (!pw[0]) {
     Preferences p; p.begin("obd", false);
@@ -48,7 +48,7 @@ static char g_csrf[9] = {0};
 // MAC — unique per device (so multiple units nearby don't collide), stable
 // across reboots (the same AP name appears every time), and shorter than the
 // old fixed "OBD-CLUSTER-SETUP". Built once on first use.
-static const char* apSsid() {
+const char* setupApSsid() {
   static char ssid[12] = {0};
   if (!ssid[0])
     snprintf(ssid, sizeof ssid, "OBD-%04X", (unsigned)(ESP.getEfuseMac() & 0xFFFF));
@@ -180,7 +180,7 @@ void otaPortalRun(void (*pump)(const char* status)) {
   WiFi.persistent(false);
   WiFi.disconnect(true);
   WiFi.mode(WIFI_AP_STA);         // STA side kept up so scanNetworks works
-  WiFi.softAP(apSsid(), apPass());
+  WiFi.softAP(setupApSsid(), setupApPass());
   rescan();
 
   WebServer srv(80);
@@ -256,7 +256,7 @@ void otaPortalRun(void (*pump)(const char* status)) {
       lastPump = millis();
       snprintf(status, sizeof status,
                "WiFi setup\n\nJoin WiFi: %s\nPassword: %s\nOpen http://%s\n\nSaved: %d/%d\n(reboots when done)",
-               apSsid(), apPass(), WiFi.softAPIP().toString().c_str(),
+               setupApSsid(), setupApPass(), WiFi.softAPIP().toString().c_str(),
                g_list.n, WIFI_CRED_MAX);
       pump(status);
     }

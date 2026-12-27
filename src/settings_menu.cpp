@@ -112,7 +112,7 @@ bool menuItemVisible(MenuItem it) {
   if (it == MenuItem::Logging) return g_hasSd;
   if (it == MenuItem::Location || it == MenuItem::Cameras || it == MenuItem::CameraRange) return g_hasGps;
   if (it == MenuItem::UpdateCameras) return g_hasGps && g_hasOta;
-  if (it == MenuItem::WifiSetup || it == MenuItem::CheckUpdate) return g_hasOta;
+  if (it == MenuItem::WifiSetup || it == MenuItem::CheckUpdate || it == MenuItem::UpdateFile) return g_hasOta;
   return true;
 }
 
@@ -172,6 +172,7 @@ MenuAction menuActivate(MenuState& m) {
     case MenuItem::PickVehicle:m.armed = MenuItem::COUNT; return MenuAction::OpenVehiclePick;
     case MenuItem::WifiSetup:  m.armed = MenuItem::COUNT; return MenuAction::OpenWifiSetup;
     case MenuItem::CheckUpdate:m.armed = MenuItem::COUNT; return MenuAction::CheckUpdate;
+    case MenuItem::UpdateFile: m.armed = MenuItem::COUNT; return MenuAction::UpdateFile;
     case MenuItem::Version:    m.armed = MenuItem::COUNT; return MenuAction::ShowVersion;
     case MenuItem::Close:      m.armed = MenuItem::COUNT; return MenuAction::CloseMenu;
     case MenuItem::ResetTrip:
