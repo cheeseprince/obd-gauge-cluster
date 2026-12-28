@@ -257,8 +257,7 @@ The optional GPS adds a second cable:
 BOM and dimensions: [`hardware/`](hardware/). **Why this board and this input method**, and what
 was tried first: [`docs/HARDWARE.md`](docs/HARDWARE.md).
 
-This is the only supported board. An earlier Elecrow WROVER-B was retired — see
-[`docs/HARDWARE.md`](docs/HARDWARE.md) for what it was and why the CrowPanel replaced it.
+This is the only supported board.
 
 ## Install it
 
