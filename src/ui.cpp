@@ -11,6 +11,8 @@
 #include "vehicle_registry.h" // profileCount/profileLabelAt (Pick Vehicle overlay); profileKeyFor (tank scoping)
 #include "pid_decode.h"     // effectiveTankGal (Fuel tank row + picker)
 #include "alarm_holdoff.h"  // 4-second persistence gate for alarms
+#include "alarm_scale.h"    // the bar on the alarm screen
+#include "alarm_ui.h"       // the alarm screen
 #include "alarm_ack.h"      // press-to-dismiss state for the alarm overlay
 #include "sd_log.h"         // logStatus() for the menu Logging row
 #include "touch_layout.h"   // rows per screen
@@ -30,6 +32,7 @@ static bool g_anyAlarm = false;
 // Press-to-dismiss + startup-grace state (see ui::ackAlarm / suppressAlarms).
 static AlarmAck      g_alarmAck;
 static volatile bool g_statusShown    = false;   // status card visible (read on core 0 via statusShown())
+static bool g_alarmCritical = false;            // worst listed alarm is Red; only valid while g_alarmShown
 static volatile bool g_alarmShown     = false;   // overlay actually visible this frame (read on core 0 via alarmShown())
 static bool          g_suppressAlarms = false;   // true during the 10s startup grace (core-1 only)
 
@@ -124,31 +127,51 @@ static void buildSplash(const Settings& cfg) {
   lv_obj_add_flag(splashScreen, LV_OBJ_FLAG_HIDDEN);   // shown by main() for the first few seconds
 }
 
-// --- Alarm overlay: a FULL-SCREEN takeover on lv_layer_top() (above quad AND
-// focus). When any stat is in alarm it covers the whole screen and lists every
-// active alarm, cascading top-down worst-first. No blinking. At most 4 stats
-// have thresholds (trans/oil/coolant/volts) so ≤4 lines in practice; we make a
-// slot per stat defensively. Built once; render() sets text/visibility only.
-static lv_obj_t* alarmOverlay = nullptr;
-static lv_obj_t* alarmLine[STAT_COUNT] = {nullptr};
-
-static void buildAlarm() {
-  alarmOverlay = lv_obj_create(lv_layer_top());
-  lv_obj_set_size(alarmOverlay, 480, 320);              // full screen
-  lv_obj_set_style_bg_opa(alarmOverlay, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(alarmOverlay, lv_color_black(), 0);
-  lv_obj_set_style_border_width(alarmOverlay, 0, 0);
-  lv_obj_set_style_radius(alarmOverlay, 0, 0);
-  lv_obj_set_style_pad_all(alarmOverlay, 0, 0);
-  lv_obj_clear_flag(alarmOverlay, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);    // hidden until an alarm fires
-
-  for (int i = 0; i < STAT_COUNT; i++) {
-    alarmLine[i] = lv_label_create(alarmOverlay);
-    lv_obj_set_style_text_font(alarmLine[i], &lv_font_montserrat_28, 0);
-    lv_obj_set_pos(alarmLine[i], 16, 14 + i * 42);      // cascade top-down
-    lv_obj_add_flag(alarmLine[i], LV_OBJ_FLAG_HIDDEN);
+// --- Alarm screen: a FULL-SCREEN takeover (alarm_ui.h). The worst alarm gets the screen;
+// the others share one line. order[] is worst first, from render().
+static void showAlarm(const GaugeSet& gs, const int* order, int n, Theme theme, bool metric) {
+  static AlarmScreen x;                       // core 1 only
+  memset(&x, 0, sizeof x);
+  auto reading = [&](char* out, size_t len, int s, float v, bool unit) {
+    const ReadoutDef& r = READOUTS[s];
+    // No decimals from 100 up: 235 is a limit, 235.4 is noise.
+    const float d = toDisplayValue(r.quantity, v, metric);
+    snprintf(out, len, "%.*f%s", r.decimals && fabsf(d) < 100 ? 1 : 0, d, unit ? displayUnit(r, metric) : "");
+  };
+  const int s = order[0];
+  x.night = theme == Theme::Night;
+  x.critical = zoneForStat(gs, s) == Zone::Red;
+  x.knob = g_knob;
+  snprintf(x.name, sizeof x.name, "%s", statLabel(s));
+  reading(x.value, sizeof x.value, s, gs.g[s].value, false);
+  snprintf(x.unit, sizeof x.unit, "%s", displayUnit(READOUTS[s], metric));
+  const AlarmScale a = alarmScale(gs.g[s].value, READOUTS[s].thr);
+  x.bar = a.valid;
+  x.fill = (int16_t)(a.fill * alarmui::kBarW);
+  x.nLimits = (uint8_t)a.n;
+  for (int i = 0; i < a.n; i++) {
+    char v[12];
+    reading(v, sizeof v, s, a.limit[i].value, false);
+    x.limit[i].x = (int16_t)(a.limit[i].at * alarmui::kBarW);
+    snprintf(x.limit[i].text, sizeof x.limit[i].text, "%s %s", a.limit[i].critical ? "Critical" : "Warning", v);
   }
+  // As many of the others as fit, and a count of the rest.
+  for (int i = 1; i < n; i++) {
+    char v[16], t[sizeof x.others], more[12] = "";
+    reading(v, sizeof v, order[i], gs.g[order[i]].value, true);
+    snprintf(t, sizeof t, "%s%s%s %s%s", i == 1 ? "Also " : x.others, i == 1 ? "" : ", ", statLabel(order[i]), v,
+             x.critical && zoneForStat(gs, order[i]) == Zone::Red ? " critical" : "");
+    if (n - 1 - i) snprintf(more, sizeof more, " +%d", n - 1 - i);
+    char whole[sizeof t + sizeof more];
+    snprintf(whole, sizeof whole, "%s%s", t, more);
+    if (alarmui::otherWidth(whole) > alarmui::kBarW) {
+      snprintf(more, sizeof more, " +%d", n - i);
+      strncat(x.others, more, sizeof x.others - strlen(x.others) - 1);
+      break;
+    }
+    snprintf(x.others, sizeof x.others, "%s", t);
+  }
+  alarmui::show(x);
 }
 
 // --- Focus screen widgets (built once in buildFocus, updated each frame in render) ---
@@ -422,13 +445,17 @@ void ackAlarm() { g_alarmAck.ack(); }
 // True if the alarm overlay is on screen right now (so a press dismisses it
 // instead of navigating).
 bool alarmShown() { return g_alarmShown; }
+
+// Read together with g_alarmShown, so the places that take the overlay down need not
+// clear this one as well.
+bool alarmCritical() { return g_alarmShown && g_alarmCritical; }
 bool statusShown() { return g_statusShown; }
 
 // The text of every settings row.
 struct MenuRow { MenuItem it; const char* name; const char* val; };
 constexpr int MENU_ROWS = (int)MenuItem::COUNT;
 struct MenuText {
-  char nightVal[12], brightVal[12], unitsVal[16], tankVal[16], camVal[14];
+  char nightVal[12], brightVal[12], unitsVal[16], tankVal[16], camVal[14], soundVal[16];
   MenuRow rows[MENU_ROWS];
 };
 struct SettingsWork { SettingsScreen screen; MenuText menu; };
@@ -439,7 +466,7 @@ void begin(const Settings& s) {
   buildQuad();
   buildFocus();
   gpsui::build();          // screens, so alarms cover them
-  buildAlarm();            // alarm banner on lv_layer_top() — created once, hidden by default
+  alarmui::build();            // alarm banner on lv_layer_top() — created once, hidden by default
   buildStatus();           // status overlay on lv_layer_top() — hidden by default
   settingsui::build();     // settings screens on lv_layer_top() — hidden by default
   g_work = static_cast<SettingsWork*>(settingsui::work(sizeof(SettingsWork)));
@@ -471,7 +498,7 @@ void showStatus(const char* msg, Theme t) {
   // dropped, and render() is not running to clear it.
   if (g_alarmShown) {
     g_alarmShown = false;
-    lv_obj_add_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);
+    alarmui::hide();
   }
 }
 
@@ -485,7 +512,7 @@ void hideStatusUnlinked() {
 
 static void menuText(MenuText& x, const Settings& s) {
   auto& nightVal = x.nightVal; auto& brightVal = x.brightVal; auto& unitsVal = x.unitsVal;
-  auto& tankVal = x.tankVal; auto& camVal = x.camVal;
+  auto& tankVal = x.tankVal; auto& camVal = x.camVal; auto& soundVal = x.soundVal;
   snprintf(nightVal,  sizeof nightVal,  "[ %s ]", nightModeLabel(s));
   snprintf(brightVal, sizeof brightVal, "[ %u%% ]", (unsigned)s.brightnessPct);
   snprintf(unitsVal,  sizeof unitsVal,  "[ %s ]", s.metric ? "metric" : "imperial");
@@ -510,9 +537,11 @@ static void menuText(MenuText& x, const Settings& s) {
   }
 
   snprintf(camVal, sizeof camVal, "[ %s ]", camRangeLabel(s.camRange, s.metric));
+  snprintf(soundVal, sizeof soundVal, "[ %s ]", alarmSoundName(s.alarmSound));
   const MenuRow rows[] = {
     { MenuItem::NightMode,     "Night mode",    nightVal  },
     { MenuItem::Brightness,    "Brightness",    brightVal },
+    { MenuItem::AlarmSound,    "Alarm sound",   soundVal },
     { MenuItem::Units,         "Units",         unitsVal  },
     { MenuItem::TouchPages,    "Touch",         s.touchPages ? "[ all pages ]" : "[ settings only ]" },
     { MenuItem::FuelTank,      "Fuel tank",     tankVal   },
@@ -856,7 +885,7 @@ void render(const GaugeSet& gs, const NavState& navState, Theme theme, const His
     if (g_suppressAlarms) {
       g_anyAlarm = false;
       g_alarmShown = false;
-      lv_obj_add_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);
+      alarmui::hide();
       return;
     }
     bool hot[READOUT_COUNT] = {false};       // confirmed-alarming this frame
@@ -882,30 +911,12 @@ void render(const GaugeSet& gs, const NavState& navState, Theme theme, const His
     // clear, then a fresh one re-shows).
     bool show = g_alarmAck.shouldShow(anyActive);
     g_alarmShown = show;
+    g_alarmCritical = nAlarm > 0 && zoneForStat(gs, order[0]) == Zone::Red;   // worst first
 
     if (show) {
-      lv_obj_clear_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);   // cover the whole screen
-      // Above the settings screens too: a press or a tap dismisses it, so it must be seen.
-      lv_obj_move_foreground(alarmOverlay);
-      for (int i = 0; i < STAT_COUNT; i++) {
-        if (i < nAlarm) {
-          int s = order[i];
-          Zone z = zoneFor(gs.g[s].value, READOUTS[s].thr);  // thresholds from the table
-          char b[48];
-          snprintf(b, sizeof b, "%s %s %.0f%s",
-                   statLabel(s), z == Zone::Red ? "CRITICAL" : "WARN",
-                   toDisplayValue(READOUTS[s].quantity, gs.g[s].value, metric),
-                   displayUnit(READOUTS[s], metric));
-          lv_label_set_text(alarmLine[i], b);
-          lv_obj_set_style_text_color(alarmLine[i],
-            z == Zone::Red ? lv_color_hex(0xFF3030) : lv_color_hex(0xFFB000), 0);
-          lv_obj_clear_flag(alarmLine[i], LV_OBJ_FLAG_HIDDEN);
-        } else {
-          lv_obj_add_flag(alarmLine[i], LV_OBJ_FLAG_HIDDEN);  // unused slots
-        }
-      }
+      showAlarm(gs, order, nAlarm, theme, metric);
     } else {
-      lv_obj_add_flag(alarmOverlay, LV_OBJ_FLAG_HIDDEN);      // no alarms — show gauges
+      alarmui::hide();      // no alarms — show gauges
     }
   }
 }

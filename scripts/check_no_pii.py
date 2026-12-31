@@ -204,6 +204,8 @@ ALLOWED_VINS = {
     "1GT49PEY0S2345678",   # synthetic (test_vin)
     "1GTUUEED0S2345678",   # synthetic (test_vin)
     "3C6SR6FG0L2345678",   # synthetic (test_vin)
+    # Not a VIN: an Arduino-ESP32 function name that happens to be 17 letters (src/buzzer.cpp).
+    "LEDCATTACHCHANNEL",
 }
 
 # A VIN token excludes I/O/Q; a hex hash never has a letter past A-F, so requiring

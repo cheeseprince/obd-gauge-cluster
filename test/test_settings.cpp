@@ -7,6 +7,7 @@ static void check(bool c, const char* m){ if(!c){ printf("FAIL: %s\n", m); failu
 int main() {
   // Defaults.
   Settings s;
+  check(s.alarmSound == AlarmSound::Off, "alarm sound is off by default");
   check(!s.night && s.brightnessPct == 100 && !s.metric, "defaults: day/100/imperial");
   check(s.logging == true, "logging defaults on");
   // vehicleKey defaults empty ("" = Generic fallback). loadSettings()'s NVS body

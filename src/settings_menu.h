@@ -3,7 +3,7 @@
 
 // Long-press settings menu — flat list, rotate to move, click to act in place.
 enum class MenuItem : uint8_t {
-  NightMode, Brightness, Units, TouchPages, FuelTank, SetTime, Logging, ResetTrip, ForgetAdapter,
+  NightMode, Brightness, AlarmSound, Units, TouchPages, FuelTank, SetTime, Logging, ResetTrip, ForgetAdapter,
   PickVehicle, WifiSetup, CheckUpdate, UpdateFile, Version,
   Cameras, CameraRange, UpdateCameras, GpsStatus, Location, Close, COUNT
 };
@@ -13,7 +13,7 @@ enum class MenuAction : uint8_t {
   None, ToggleNight, CycleBrightness, ToggleUnits, OpenTimeSet, ToggleLogging,
   ResetTrip, ForgetAdapter, OpenVehiclePick, OpenWifiSetup, CheckUpdate, UpdateFile, ShowVersion,
   OpenTankPick, OpenGpsStatus, ToggleLocation, CloseMenu,
-  OpenCameras, CycleCameraRange, UpdateCameras, ToggleTouchPages
+  OpenCameras, CycleCameraRange, UpdateCameras, ToggleTouchPages, CycleAlarmSound
 };
 
 struct MenuState {

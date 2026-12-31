@@ -176,6 +176,28 @@ adapter ask first. **Pick vehicle** only marks a row until you tap **Select + re
 Only what you can see can be pressed. While "Connecting to OBD..." covers the gauges, press and hold
 still opens the settings.
 
+## Alarm screen
+
+An alarm that lasts 4 seconds takes over the whole screen: amber for a warning, red for critical. It
+shows the value, and a bar with the limits marked, so you can see how far past them it is. With
+several alarms the worst one gets the screen and the others are listed below it. Press or tap to
+dismiss it; it stays away until every alarm has cleared.
+
+| Warning | Critical | Night |
+| :---: | :---: | :---: |
+| ![Warning](images/alarm_warning.png) | ![Critical](images/alarm_critical.png) | ![Critical at night](images/alarm_night.png) |
+
+The on-board buzzer can sound with it. It is off until you pick a sound:
+
+| Alarm | Sound |
+| :--- | :--- |
+| Warning | Once, when the screen appears |
+| Critical | Every 3 seconds, until you dismiss it or the value recovers |
+
+**Alarm sound** in the settings steps through *low beep*, *high beep*, *two-tone*, *siren*, *rapid*
+and *OFF*, and plays each one: the warning first, then the critical. The buzzer has no volume
+control, so pick the one you hear best.
+
 ## Theming
 
 The display switches between day and night themes based on solar position combined with the

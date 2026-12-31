@@ -36,5 +36,6 @@ void setGps(const GpsView* v);
 void hideStatusUnlinked();
 void ackAlarm();                       // dismiss the currently-shown alarm overlay
 bool alarmShown();                     // true if the overlay is currently up
+bool alarmCritical();                  // true if it is up and lists a red (critical) value. Core 1 only
 bool statusShown();                    // true if the status card covers the gauges
 }  // namespace ui
