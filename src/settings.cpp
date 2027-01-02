@@ -68,6 +68,8 @@ void loadSettings(Settings& s) {
   s.nightMode     = p.getUChar("nightm", NIGHT_AUTO);
   s.brightnessPct = p.getUChar("bright", 100);
   s.metric        = p.getUChar("metric", 0) != 0;
+  s.alarmSound    = (AlarmSound)p.getUChar("alarmsnd", (uint8_t)AlarmSound::Off);
+  if (s.alarmSound >= AlarmSound::COUNT) s.alarmSound = AlarmSound::Off;   // from a newer firmware
   s.logging       = p.getUChar("log", 1) != 0;
   s.geo.lat       = p.getFloat("lat", 200.0f);   // 200 = unset sentinel
   s.geo.lon       = p.getFloat("lon", 0.0f);
@@ -101,6 +103,7 @@ void saveSettings(const Settings& s) {
   p.putUChar("nightm", s.nightMode);
   p.putUChar("bright", s.brightnessPct);
   p.putUChar("metric", s.metric ? 1 : 0);
+  p.putUChar("alarmsnd", (uint8_t)s.alarmSound);
   p.putUChar("log",    s.logging ? 1 : 0);
   p.putFloat("lat", s.geo.lat);
   p.putFloat("lon", s.geo.lon);

@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "alarm_beeper.h"  // AlarmSound
 #include "rtc.h"    // DateTime (auto-night resolver)
 #include "solar.h"  // GeoLocation
 
@@ -13,6 +14,7 @@ struct Settings {
   uint8_t     nightMode     = NIGHT_AUTO;  // Auto (RTC solar calc) / Day / Night
   uint8_t     brightnessPct = 100;     // backlight level (one of the presets)
   bool        metric        = false;   // false = mph/°F, true = km/h/°C
+  AlarmSound  alarmSound    = AlarmSound::Off;   // NVS "alarmsnd". Sounds with the alarm screen; opt-in
   bool        logging       = true;    // SD CSV logging enabled (auto every drive)
   GeoLocation geo;                     // provisioned location (unset sentinel by default)
   char vehicleKey[24] = "";            // registry key of the selected profile ("" = default/Generic)

@@ -110,6 +110,12 @@ SRC_ECON  = test_economy.cpp ../src/economy.cpp
 BIN_ACK   = test_alarm_ack
 SRC_ACK   = test_alarm_ack.cpp
 
+BIN_BEEP  = test_alarm_beeper
+SRC_BEEP  = test_alarm_beeper.cpp
+
+BIN_ASCL  = test_alarm_scale
+SRC_ASCL  = test_alarm_scale.cpp
+
 BIN_SET   = test_settings
 SRC_SET   = test_settings.cpp ../src/settings.cpp ../src/solar.cpp ../src/rtc.cpp
 
@@ -154,7 +160,7 @@ BIN_LFUZZ = fuzz_obd_harness
 SRC_LFUZZ = fuzz_obd_libfuzzer.cpp fuzz_obd_driver.cpp ../src/obd_parse.cpp ../src/readouts.cpp ../src/vehicles/gm_sierra_lz0.cpp ../src/pid_decode.cpp ../src/gauge_model.cpp ../src/vehicle_active.cpp
 
 .PHONY: test clean fuzz test-ota-sign
-test: $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(BIN_HIST) $(BIN_SCHED) $(BIN_RDT) $(BIN_HOLD) $(BIN_ENC) $(BIN_FWPK) $(BIN_TLOG) $(BIN_TLAY) $(BIN_TNAV) $(BIN_RING) $(BIN_ECON) $(BIN_ACK) $(BIN_LAYOUT) $(BIN_SET) $(BIN_MENU) $(BIN_CONN) $(BIN_RTC) $(BIN_SDLOG) $(BIN_SOLAR) $(BIN_CREDS) $(BIN_OTAC) $(BIN_PROF) $(BIN_ADDR) $(BIN_OQ) $(BIN_PROFB) $(BIN_PROFG) $(BIN_PROFA) $(BIN_PROFJ) $(BIN_PROFN) $(BIN_PROFF) $(BIN_PROFFX) $(BIN_VREG) $(BIN_NTP) $(BIN_BRANK) $(BIN_PSEM) $(BIN_VIN) $(BIN_FUZZ) $(BIN_LFUZZ) $(BIN_BOOT) $(BIN_SWATCH) $(BIN_WDTHB)
+test: $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(BIN_HIST) $(BIN_SCHED) $(BIN_RDT) $(BIN_HOLD) $(BIN_ENC) $(BIN_FWPK) $(BIN_TLOG) $(BIN_TLAY) $(BIN_TNAV) $(BIN_RING) $(BIN_ECON) $(BIN_ACK) $(BIN_BEEP) $(BIN_ASCL) $(BIN_LAYOUT) $(BIN_SET) $(BIN_MENU) $(BIN_CONN) $(BIN_RTC) $(BIN_SDLOG) $(BIN_SOLAR) $(BIN_CREDS) $(BIN_OTAC) $(BIN_PROF) $(BIN_ADDR) $(BIN_OQ) $(BIN_PROFB) $(BIN_PROFG) $(BIN_PROFA) $(BIN_PROFJ) $(BIN_PROFN) $(BIN_PROFF) $(BIN_PROFFX) $(BIN_VREG) $(BIN_NTP) $(BIN_BRANK) $(BIN_PSEM) $(BIN_VIN) $(BIN_FUZZ) $(BIN_LFUZZ) $(BIN_BOOT) $(BIN_SWATCH) $(BIN_WDTHB)
 	./$(BIN_PID)
 	./$(BIN_PARSE)
 	./$(BIN_GAUGE)
@@ -174,6 +180,8 @@ test: $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(B
 	./$(BIN_RING)
 	./$(BIN_ECON)
 	./$(BIN_ACK)
+	./$(BIN_BEEP)
+	./$(BIN_ASCL)
 	./$(BIN_LAYOUT)
 	./$(BIN_SET)
 	./$(BIN_MENU)
@@ -335,6 +343,12 @@ $(BIN_ECON): $(SRC_ECON) ../src/economy.h
 $(BIN_ACK): $(SRC_ACK) ../src/alarm_ack.h
 	$(CXX) $(CXXFLAGS) $(SRC_ACK) -o $(BIN_ACK)
 
+$(BIN_BEEP): $(SRC_BEEP) ../src/alarm_beeper.h
+	$(CXX) $(CXXFLAGS) $(SRC_BEEP) -o $(BIN_BEEP)
+
+$(BIN_ASCL): $(SRC_ASCL) ../src/alarm_scale.h ../src/gauge_model.h
+	$(CXX) $(CXXFLAGS) $(SRC_ASCL) -o $(BIN_ASCL)
+
 $(BIN_SET): $(SRC_SET) ../src/settings.h ../src/solar.h
 	$(CXX) $(CXXFLAGS) $(SRC_SET) -o $(BIN_SET)
 
@@ -357,4 +371,4 @@ $(BIN_BOOT): $(SRC_BOOT) ../src/boot_banner.h
 	$(CXX) $(CXXFLAGS) $(SRC_BOOT) -o $(BIN_BOOT)
 
 clean:
-	rm -f $(BIN_FWPK) $(BIN_TLOG) $(BIN_TLAY) $(BIN_TNAV) $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(BIN_HIST) $(BIN_SCHED) $(BIN_RDT) $(BIN_HOLD) $(BIN_ENC) $(BIN_RING) $(BIN_ECON) $(BIN_ACK) $(BIN_LAYOUT) $(BIN_SET) $(BIN_MENU) $(BIN_CONN) $(BIN_RTC) $(BIN_SDLOG) $(BIN_SOLAR) $(BIN_CREDS) $(BIN_OTAC) $(BIN_PROF) $(BIN_ADDR) $(BIN_OQ) $(BIN_PROFB) $(BIN_PROFG) $(BIN_PROFA) $(BIN_PROFJ) $(BIN_PROFN) $(BIN_PROFF) $(BIN_PROFFX) $(BIN_VREG) $(BIN_NTP) $(BIN_BRANK) $(BIN_PSEM) $(BIN_VIN) $(BIN_FUZZ) $(BIN_LFUZZ) $(BIN_BOOT) $(BIN_SWATCH)
+	rm -f $(BIN_FWPK) $(BIN_TLOG) $(BIN_TLAY) $(BIN_TNAV) $(BIN_PID) $(BIN_PARSE) $(BIN_GAUGE) $(BIN_MOCK) $(BIN_NAV) $(BIN_BTN) $(BIN_HIST) $(BIN_SCHED) $(BIN_RDT) $(BIN_HOLD) $(BIN_ENC) $(BIN_RING) $(BIN_ECON) $(BIN_ACK) $(BIN_BEEP) $(BIN_ASCL) $(BIN_LAYOUT) $(BIN_SET) $(BIN_MENU) $(BIN_CONN) $(BIN_RTC) $(BIN_SDLOG) $(BIN_SOLAR) $(BIN_CREDS) $(BIN_OTAC) $(BIN_PROF) $(BIN_ADDR) $(BIN_OQ) $(BIN_PROFB) $(BIN_PROFG) $(BIN_PROFA) $(BIN_PROFJ) $(BIN_PROFN) $(BIN_PROFF) $(BIN_PROFFX) $(BIN_VREG) $(BIN_NTP) $(BIN_BRANK) $(BIN_PSEM) $(BIN_VIN) $(BIN_FUZZ) $(BIN_LFUZZ) $(BIN_BOOT) $(BIN_SWATCH)

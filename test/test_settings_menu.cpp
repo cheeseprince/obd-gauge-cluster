@@ -11,7 +11,7 @@ int main() {
   // Move wraps both directions and clears any armed confirm.
   menuMove(m, -1);
   check(m.sel == (uint8_t)MenuItem::Close, "wrap up to Close");   // last item
-  check((int)MenuItem::COUNT == 20, "20 menu items");
+  check((int)MenuItem::COUNT == 21, "21 menu items");
   menuMove(m, +1);
   check(m.sel == 0, "wrap down to NightMode");
 
@@ -20,6 +20,8 @@ int main() {
   check(menuActivate(m) == MenuAction::ToggleNight, "NightMode -> ToggleNight");
   m.sel = (uint8_t)MenuItem::Brightness;
   check(menuActivate(m) == MenuAction::CycleBrightness, "Brightness -> CycleBrightness");
+  m.sel = (uint8_t)MenuItem::AlarmSound;
+  check(menuActivate(m) == MenuAction::CycleAlarmSound, "alarm sound action");
   m.sel = (uint8_t)MenuItem::Units;
   check(menuActivate(m) == MenuAction::ToggleUnits, "Units -> ToggleUnits");
   m.sel = (uint8_t)MenuItem::FuelTank;

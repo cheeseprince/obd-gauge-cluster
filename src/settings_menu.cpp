@@ -164,6 +164,7 @@ MenuAction menuActivate(MenuState& m) {
   switch (it) {
     case MenuItem::NightMode:  m.armed = MenuItem::COUNT; return MenuAction::ToggleNight;
     case MenuItem::Brightness: m.armed = MenuItem::COUNT; return MenuAction::CycleBrightness;
+    case MenuItem::AlarmSound: m.armed = MenuItem::COUNT; return MenuAction::CycleAlarmSound;
     case MenuItem::Units:      m.armed = MenuItem::COUNT; return MenuAction::ToggleUnits;
     case MenuItem::TouchPages: m.armed = MenuItem::COUNT; return MenuAction::ToggleTouchPages;
     case MenuItem::FuelTank:   m.armed = MenuItem::COUNT; return MenuAction::OpenTankPick;

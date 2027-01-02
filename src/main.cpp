@@ -19,6 +19,7 @@
 #include "sd_log.h"
 #include "wdt_kick.h"
 #include "board_caps.h"
+#include "buzzer.h"
 #include "ota_portal.h"
 #include "ota_update.h"
 #include "fw_upload.h"
@@ -267,6 +268,7 @@ void otaPersistStackMins() {
 void setup() {
   Serial.begin(115200);
   display::begin();
+  buzzer::begin();       // after the backlight has taken its PWM channel
   // Select the profile BEFORE g_obd.begin(): the source's begin() builds its
   // query schedule from the active profile, so g_activeProfile must be set first.
   loadSettings(settings);
@@ -531,6 +533,12 @@ void loop() {
       saveSettings(settings);
       Serial.printf("[BRIGHT] %u%%\n", (unsigned)settings.brightnessPct);
       break;
+    case MenuAction::CycleAlarmSound:
+      settings.alarmSound = nextAlarmSound(settings.alarmSound);
+      buzzer::preview(settings.alarmSound);        // hear it straight away
+      saveSettings(settings);
+      Serial.printf("[SOUND] %s\n", alarmSoundName(settings.alarmSound));
+      break;
     case MenuAction::ToggleUnits:
       settings.metric = !settings.metric;
       saveSettings(settings);
@@ -579,6 +587,7 @@ void loop() {
       // pump keeps LVGL served so status text actually paints. They all end
       // in a restart — the cleanest way back to a normal radio/OBD state
       // (the knob's WiFi must rejoin the adapter's AP from scratch anyway).
+      buzzer::setAlarm(BeepLevel::None, AlarmSound::Off);   // this loop stops here: don't leave a beep sounding
       confirmRunningImage();               // they end in a restart, maybe within 20 s of boot
       ui::hideSettings();
       buttonInput::setCard(true);          // for good: the screen is ours until the restart
@@ -926,5 +935,10 @@ void loop() {
     }
 #endif
   }
+
+  // Alarm sound: follows the pop-up. The buzzer's own timer does the beeping.
+  buzzer::setAlarm(
+      ui::alarmCritical() ? BeepLevel::Critical : ui::alarmShown() ? BeepLevel::Warning : BeepLevel::None,
+      settings.alarmSound);
   delay(5);
 }

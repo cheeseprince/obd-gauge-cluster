@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+#include <utility>
 #include "demo_map.h"
 #include "gps/map_font.h"
 #include "ui.h"
@@ -376,6 +377,31 @@ int main() {
     for (int k = 0; k < 5; k++) { ui::showSettings(n, settings, Theme::Day, "2026-11-20"); ui::showStatus("Connecting to OBD...", Theme::Day); }
     lv_refr_now(nullptr);
     if (ui::alarmShown() || !memcmp(want, fb, sizeof want)) { printf("OLD ALARM STUCK after the link dropped\n"); return 1; }
+  }
+
+  // --- The alarm screen: each level in both themes, a low alarm, several at once, and the
+  // widest value the big numerals hold. Every one is held past the 4 s hold-off.
+  {
+    NavState n;
+    ui::setKnob(true);
+    ui::showStatus(nullptr, Theme::Day);
+    auto shot = [&](const char* f, Theme t, bool metric, std::initializer_list<std::pair<StatId, float>> vals) {
+      ui::suppressAlarms(false);
+      for (int k = 0; k < 5; k++) ui::render(gs, n, t, hist, metric);          // all clear: re-arms
+      GaugeSet hot = gs;
+      for (auto& v : vals) hot.g[(int)v.first].value = v.second;
+      for (int k = 0; k < 1500; k++) ui::render(hot, n, t, hist, metric);
+      if (!ui::alarmShown()) { printf("ALARM NOT SHOWN: %s\n", f); exit(1); }
+      lv_refr_now(nullptr);
+      dumpPpm(f);
+    };
+    shot("alarm_warning_day.ppm",    Theme::Day,   false, {{StatId::Trans, 246}});
+    shot("alarm_critical_day.ppm",   Theme::Day,   false, {{StatId::Trans, 263}});
+    shot("alarm_warning_night.ppm",  Theme::Night, false, {{StatId::Trans, 246}});
+    shot("alarm_critical_night.ppm", Theme::Night, false, {{StatId::Trans, 263}});
+    shot("alarm_low_metric.ppm",     Theme::Day,   true,  {{StatId::Volts, 10.6f}});
+    shot("alarm_several.ppm",        Theme::Day,   false, {{StatId::Trans, 271}, {StatId::Volts, 9.8f}, {StatId::Coolant, 238}, {StatId::Oil, 255}});
+    shot("alarm_wide.ppm",           Theme::Night, false, {{StatId::Egt, 1480}});
   }
 
   printf("wrote %d snapshots\n", readoutPageCount() + 16);
