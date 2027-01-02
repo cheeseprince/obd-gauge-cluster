@@ -50,7 +50,7 @@ def test_platformio_pins_are_read(pins):
     # The shipped env's four libraries plus the platform. Exact values, because
     # a parser that returned the right KEYS with empty versions would make every
     # version comparison vacuously... loud, but for the wrong reason.
-    assert pins["LovyanGFX"] == "1.2.26"
+    assert pins["LovyanGFX"].startswith("3f78b70")       # release 1.2.26
     assert pins["lvgl"] == "8.4.0"
     assert pins["NimBLE-Arduino"] == "2.5.1"
     assert pins["platform-espressif32"] == "53.03.13"
@@ -98,8 +98,8 @@ def test_the_lgpl_row_is_reported_unverifiable_not_skipped(shipped, pins, notice
 def test_new_dependency_with_no_notice_fails(shipped, notices):
     """The case that started all this: a dep added, the notices file forgotten."""
     added = PIO_TEXT.replace(
-        "    lovyan03/LovyanGFX@1.2.26\n",
-        "    lovyan03/LovyanGFX@1.2.26\n    somebody/Telemetry@2.0.1\n")
+        "    lvgl/lvgl@8.4.0\n",
+        "    lvgl/lvgl@8.4.0\n    somebody/Telemetry@2.0.1\n")
     assert added != PIO_TEXT
     errors, _ = guard.check(shipped, guard.parse_platformio(added), notices)
     assert any("Telemetry" in e for e in errors), errors
