@@ -39,9 +39,9 @@ screws pass down through the top and frame into them.
 | M3×12 screws | 3 | 5 |
 | M3×16 screws (top, through the hood) | 2 | none |
 
-Measure the GPS before you print. The largest sizes that fit are 16 × 16 × 7 mm for the antenna and
-40.2 × 20.5 × 13 mm for the receiver, with its Grove socket pointing straight up from the board. Do
-not print it in carbon-fiber or metal-filled filament: that can block the GPS signal.
+Printed and fitted with the Grove GPS (Air530Z). For another GPS, the largest sizes that fit are
+16 × 16 × 7 mm for the antenna and 40.2 × 20.5 × 13 mm for the receiver, with its Grove socket
+pointing straight up from the board. Do not print it in carbon-fiber or metal-filled filament: that can block the GPS signal.
 
 Both touch cases are made for the CrowPanel Advance 3.5" V1.4, print without supports, and leave only
 the upper USB-C port open.
