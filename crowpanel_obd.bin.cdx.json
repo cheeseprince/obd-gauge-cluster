@@ -1,18 +1,18 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:6a0aa845-abce-53bb-9df8-913cd448e7f6",
+  "serialNumber": "urn:uuid:c4ff4521-e712-5139-b9ad-ca0bbaed9e67",
   "version": 1,
   "metadata": {
     "component": {
       "type": "firmware",
       "name": "crowpanel_obd",
-      "version": "v0.6.1",
+      "version": "v0.7.1",
       "description": "ESP32-S3 OBD-II gauge cluster firmware",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b060cd09550c00d2057691f94e9c7a3ac1881a22de64ea315bfdbb75cf59eed5"
+          "content": "4c946760bf9c1e7fa68cb6c00671e920293a1187db9fb351c981ee496629b76e"
         }
       ],
       "externalReferences": [
@@ -589,7 +589,7 @@
     {
       "type": "library",
       "name": "LovyanGFX",
-      "version": "1.2.26",
+      "version": "1.2.26+sha.3f78b705",
       "properties": [
         {
           "name": "platformio:scope",
@@ -605,7 +605,7 @@
         },
         {
           "name": "platformio:required-spec",
-          "value": "lovyan03/LovyanGFX @ 1.2.26"
+          "value": "git+https://github.com/lovyan03/LovyanGFX.git#3f78b7058fca0fd1fc1ddb32f75a18262e01d440"
         }
       ],
       "scope": "required",
