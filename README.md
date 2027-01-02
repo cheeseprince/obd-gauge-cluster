@@ -106,6 +106,17 @@ warn crossing, red on a critical one, with the trend line coloured per sample.
 | ![Warning](docs/images/warning_tile.png) | ![Error](docs/images/error_tile.png) | ![Alarm zones](docs/images/alarm_zones.png) |
 | TRANSMISSION in the amber warn band | TRANSMISSION over the red critical line | Green → amber → red across the window |
 
+**An alarm that lasts 4 seconds takes over the whole screen:** amber for a warning, red for critical,
+and dark versions of both at night. It shows the value and a bar with the limits marked, so you can
+see how far past them it is. Press or tap to dismiss it.
+
+| Warning | Critical | Critical at night |
+| :---: | :---: | :---: |
+| ![Amber alarm screen: transmission 246 °F, past the warning limit](docs/images/alarm_warning.png) | ![Red alarm screen: transmission 263 °F, past the critical limit](docs/images/alarm_critical.png) | ![The same critical alarm in dark red](docs/images/alarm_night.png) |
+
+It can sound the on-board buzzer too: once for a warning, every 3 seconds for a critical alarm. It is
+off until you pick one of five sounds in **Settings → Alarm sound**.
+
 The status bar shows link and logging state at a glance: Bluetooth icon, clock, page, and the
 SD-logging indicator.
 
