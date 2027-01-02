@@ -258,15 +258,21 @@ The optional GPS adds a second cable:
 
 ![Wiring with the optional GPS: knob on the I²C-OUT port, GPS on the UART port](docs/images/wiring_gps.png)
 
-**Case** — three printed parts plus **8× M3 heat-set inserts** (4 mm long, 5 mm OD) and
-**4× M3×10 + 4× M3×6 screws**. STLs, print settings and photos:
+**Case** — three to choose from. STLs for all of them:
 
 **→ https://www.printables.com/model/1788789-obd-gauge-cluster-case**
 
-![3D-printed case, CAD assembly](docs/images/case.png)
+| Touch, no knob | Touch with GPS | With the knob |
+| :---: | :---: | :---: |
+| ![Touch case, front](docs/images/case_touch.png) | ![Touch case with a GPS bay on the right, front](docs/images/case_touch_gps.png) | ![Case with the knob, CAD assembly](docs/images/case.png) |
+| `TOUCH_BACK`, `TOUCH_BEZEL`, `TOUCH_HOOD` | `TOUCH_GPS_BACK`, `TOUCH_GPS_BEZEL`, `TOUCH_HOOD` | `CASE_BOTTOM`, `CASE_FRAME`, `CASE_TOP` (each ends in `_Rotary_Knob`) |
+| 103 × 65 × 21 mm | 125 × 65 × 28 mm | 131 × 69 mm |
 
-BOM and dimensions: [`hardware/`](hardware/). **Why this board and this input method**, and what
-was tried first: [`docs/HARDWARE.md`](docs/HARDWARE.md).
+The sun hood on the touch cases is optional. Inserts, screws and GPS sizes for each case:
+[`hardware/`](hardware/).
+
+**Why this board and this input method**, and what was tried first:
+[`docs/HARDWARE.md`](docs/HARDWARE.md).
 
 This is the only supported board.
 
